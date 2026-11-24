@@ -9,9 +9,13 @@ Updated idea: Develop a simple tool that
 2) Decides if a given pcap file is **malware** and produces an **alert**.
 
 Refer to Plan.pdf to see the proto-pipeline architecture.
+
   --> Common steps are Dataset input, preprocessing: outliers removal,formatting...
+  
   --> Finding the best model step: outputs % of accuracy, set of 4-5 models is fine.
+  
   --> Some processing steps should be separated due to differences in the datasets.
+  
   --> Final output to be decided, it should have a company purpose and also show charts, graphs...
 
 
