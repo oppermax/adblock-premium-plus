@@ -1,0 +1,294 @@
+Cyber Intelligence Project: End-to-End
+Pipeline Applied to Two Domains
+Project Instructions and Evaluation Rubric
+
+General Objective
+Design, implement and evaluate a complete cyber intelligence pipeline (from intelligence requirements to the dissemination of actionable intelligence products) and apply it
+to two different cybersecurity domains. Each domain must be based on a dataset selected from the list available at https://www.unb.ca/cic/datasets/ (or an equivalent
+public source approved by the instructor).
+The two domains must be genuinely different in nature (e.g., network intrusion detection
+vs. malware classification; phishing/malicious URL detection vs. DDoS detection; IoT
+attacks vs. Android malware; darknet traffic vs. DNS-based threats). Two datasets from
+the same domain are not accepted.
+The central idea is that the same pipeline architecture is reused in both domains, so
+that you can analyze which components are domain-independent and which ones must
+be adapted. Machine Learning is the analytical engine of the pipeline, but it is only one
+stage of it.
+You can work alone or team up in groups of a maximum of 5 students.
+The project must be presented during the last practical class. If we run out of time, we
+will book an additional session so everyone presents their project.
+
+The Cyber Intelligence Pipeline
+Your pipeline must cover, at least, the following stages (based on the classical intelligence
+cycle). A diagram of your pipeline must be included in the documentation and in the
+presentation.
+Requirements → Collection → Processing → Analysis → Production &
+Dissemination → Feedback
+
+Instructions
+1. Intelligence Requirements and Domain Selection (5%)
+• Choose two cybersecurity domains and one dataset for each (e.g., intrusion detection, malware classification, phishing detection, vulnerability analysis, etc.).
+• Briefly justify each choice (2–3 sentences per domain).
+1
+
+• For each domain, define the intelligence requirements: who is the consumer
+of the intelligence (SOC analyst, CISO, incident responder. . . ), which question
+must be answered (e.g., “Is this flow malicious?”, “Which malware family is this
+sample?”) and at which level it operates (tactical, operational or strategic).
+
+2. Collection and Processing: Exploratory Data Analysis (15%)
+• Describe the data sources and how the data was collected (provenance, capture
+methodology, labeling process, known limitations and biases).
+• Load the data using pandas or other library.
+• Describe each dataset (rows, columns, variable types, missing values, class balance,
+etc.).
+• Conduct exploratory data analysis for both domains:
+– Basic descriptive statistics.
+– Data cleaning (handling missing values, duplicates, infinite values, encoding,
+normalization if necessary).
+– Visualizations using seaborn or matplotlib (e.g., histograms, heatmaps, correlation matrices, class distributions, etc.).
+• Implement the processing stage as reusable code (functions, classes or modules)
+that is shared between both domains whenever possible.
+
+3. Data Preparation and Feature Engineering (10%)
+• Select and/or engineer the most relevant features for each domain.
+• Split the data into training, validation and testing sets (avoiding data leakage).
+• Apply necessary transformations (scaling, encoding categorical variables, class balancing if applicable, etc.).
+• Document which preparation steps are common to both domains and which are
+domain-specific, and why.
+
+4. Analysis: Machine Learning Modeling (15%)
+• For each domain, choose at least two ML algorithms (supervised or unsupervised,
+depending on the problem type).
+• Examples: Logistic Regression, Random Forest, KNN, SVM, K-Means, simple Neural Networks.
+• Train the models with your prepared data.
+
+2
+
+• Evaluate performance using appropriate metrics (accuracy, precision, recall, F1score, AUC, false positive rate, etc.), taking into account the operational cost of
+errors in each domain.
+• Compare the models and justify which one performs better and why.
+• Include interpretability analysis (confusion matrices, feature importance, SHAP or
+similar) to explain why the models detect what they detect.
+
+5. Intelligence Production and Dissemination (10%)
+• Convert the analytical results into intelligence products aimed at the consumers
+defined in Section 1. At least one product per domain, for example:
+– A structured list of indicators of compromise (IOCs) or detection rules derived
+from the model.
+– A mapping of the detected behaviors to the MITRE ATT&CK framework
+(techniques and tactics).
+– An alert or short threat report, including a confidence level and the known
+limitations of the finding.
+– A machine-readable output (e.g., JSON or STIX 2.1 objects) suitable for sharing with other tools.
+• Describe how the output would be delivered (SIEM, dashboard, ticketing, report)
+and how analyst feedback would be used to improve the pipeline (feedback loop,
+retraining, threshold tuning).
+
+6. Cross-Domain Comparison, Conclusions and Recommendations (15%)
+• Compare both domains: which pipeline stages were reused unchanged, which required adaptation, and which results differ most (data quality, class imbalance,
+feature nature, model performance).
+• Summarize your main findings.
+• Explain how the pipeline could be applied in a real-world cybersecurity context
+(including deployment constraints such as latency, concept drift, adversarial evasion
+and privacy).
+• Discuss the limitations of the pipeline and of the datasets used.
+• Suggest possible improvements or future work (e.g., adding a third domain, automation, online learning).
+
+3
+
+7. Presentation and Documentation (30%)
+• Submit:
+– Code, plots, and explanatory comments (organized so that the full pipeline
+can be run end to end for both domains).
+– A short written report documenting the pipeline design and the results.
+– PDF presentation.
+• Ensure:
+– Code clarity and organization (modular, reusable pipeline code).
+– Proper use of comments.
+– Visually clear and labeled plots.
+– Reproducibility (see recommendations below).
+
+Evaluation Rubric
+See Table 1 for a description of the rubric that will be used in the evaluation of the project.
+If something is not presented or delivered, it will be scored with 0. Every criterion is
+evaluated in both domains; covering only one domain limits the score of that criterion
+to the Insufficient level.
+
+Additional Recommendations
+• You may use pandas profiling or ydata profiling to generate automated EDA
+reports.
+• Ensure reproducibility by setting random seeds and documenting library versions.
+• Structure your code as a pipeline (e.g., scikit-learn Pipeline, or separate modules for each stage) with a single configuration per domain, so that switching domains requires minimal changes.
+• Include interpretable graphics such as confusion matrices and feature importance
+plots where applicable.
+• Use standard cybersecurity frameworks and formats when possible (MITRE ATT&CK,
+STIX/TAXII, Cyber Kill Chain, Diamond Model).
+• Be explicit about uncertainty: every intelligence product should state how confident
+you are and why.
+• Maintain a consistent and professional visual style.
+
+4
+
+Criterion
+
+Description
+
+WeightExcellent (100%) Satisfactory
+(70%)
+
+Insufficient
+(30%)
+
+Requirements
+Choice of two do- 5%
+&
+Domain mains and definiSelection
+tion of intelligence
+requirements
+
+Two clearly different,
+relevant
+domains; requirements (consumer,
+question,
+level)
+well defined and
+justified
+
+Adequate domains
+but requirements
+vague
+or
+only
+partly justified
+
+Domains too similar, poorly justified
+or
+requirements
+missing
+
+Collection
+Processing
+(EDA)
+
+Comprehensive
+EDA
+in
+both
+domains,
+clear
+visualizations with
+seaborn, data limitations discussed,
+reusable processing
+code
+
+Partial EDA or uneven depth between
+domains, some relevant visuals
+
+Minimal or no
+meaningful EDA,
+or only one domain
+covered
+
+Data
+tion
+
+& Data provenance, 15%
+cleaning, statistics,
+and visualization
+
+Prepara- Preprocessing,
+10%
+feature engineering
+and transformation
+
+Well-explained
+Basic transforma- Missing or incortransformations,
+tions with limited rect preprocessing
+no leakage, clear explanation
+distinction
+between common and
+domain-specific
+steps
+
+Analysis
+(ML Model
+selection, 15%
+Modeling)
+training, evaluation
+and interpretability
+
+Appropriate mod- Correct models but Poor model choice
+els per domain, shallow analysis or or lack of evaluametrics
+aligned no interpretability tion
+with
+operational
+cost, interpretability
+included,
+well-argued comparison
+
+Production
+& Intelligence prod- 10%
+Dissemination
+ucts and feedback
+loop
+
+Actionable prod- Products present
+ucts for the de- but generic, with
+fined
+consumers limited link to the
+(IOCs/ATT&CK/STIX
+consumer or no
+or report) with con- feedback loop
+fidence levels and a
+clear delivery and
+feedback design
+
+Cross-Domain
+Comparison of do- 15%
+Comparison & mains, interpretaConclusions
+tion and applicability
+
+Insightful compar- General or incom- Weak or missing
+ison of reuse and plete comparison comparison
+and
+adaptation, clear, and conclusions
+conclusions
+thoughtful
+and
+practical
+conclusions, limitations
+and future work
+
+Presentation & Oral and written 30%
+Documentation skills, code quality
+and reproducibility
+
+Well-organized,
+readable,
+modular code that
+runs end to end;
+clear report and
+presentation with
+pipeline diagram
+
+Table 1: Rubric
+
+5
+
+Understandable
+but
+somewhat
+disorganized code,
+report or presentation
+
+Results presented
+only as model metrics, no intelligence
+product
+
+Confusing or uncommented code,
+missing
+report,
+poor presentation
+
+
