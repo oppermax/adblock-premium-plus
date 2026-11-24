@@ -1,0 +1,47 @@
+flowchart TD
+    %% Top title/context
+    Start --> DS2[DS 2]
+    Start --> DS1[DS 1]
+
+    %% Preprocessing stage with shared step
+    subgraph Preprocessing [" "]
+        direction LR
+        Pre1[Preprocessing DS 1] --- Common["Common step<br/>(outlier removal)"]  
+        Pre2[Preprocessing DS 2] --- Common["Common step<br/>(outlier removal)"]
+    end
+
+    DS1 --> Pre1
+    DS2 --> Pre2
+
+    %% Model testing stage
+    subgraph ModelTesting ["Model Testing (5 models -> 4)"]
+        direction LR
+        MT1((Model test 1)) --- MT2((Model test 2))
+    end
+
+    Pre1 --> MT1
+    Pre2 --> MT2
+
+    %% Best model selection
+    MT1 -->|best model 1| BM1[/"Trained Model 1"/]
+    MT2 -->|best model 2| BM2[/"Trained Model 2"/]
+
+    %% Inputs
+    InputURL[/input url/] --> BM1
+    InputPCAP[/input pcap/] --> BM2
+
+    %% Combined engine
+    BM1 --> Engine(("Adblock<br/>&<br/>Malware"))
+    BM2 --> Engine
+
+    %% Outputs
+    Engine --> OutURL["Ad or not?<br/>[url]"]
+    Engine --> OutPCAP["Malware or not?<br/>[pcap]"]
+
+    OutURL --> Browser[Browser]
+    OutPCAP --> Antivirus[Antivirus]
+
+    %% Styling to match the shaded boxes and layout
+    style BM1 fill:#d3d3d3,stroke:#333,stroke-width:2px
+    style BM2 fill:#d3d3d3,stroke:#333,stroke-width:2px
+    style Common fill:#f9f9f9,stroke:#666,stroke-dasharray: 5 5
