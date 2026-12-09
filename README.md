@@ -21,6 +21,65 @@ Refer to Plan.pdf to see the proto-pipeline architecture.
 
 The issue: Classic ad blockers use static data to differentiate ads from "normal" traffic. Employing a behavioral approach may improve reliability.
 
+## Project phases and requirements
+
+The project must implement one reusable cyber-intelligence pipeline for both domains:
+
+**Requirements -> Collection -> Processing -> Analysis -> Production and Dissemination -> Feedback**
+
+### Phase 1 - Intelligence requirements and domain selection
+
+- Select two genuinely different cybersecurity domains and one public or approved dataset for each.
+- Justify each domain and dataset choice in 2-3 sentences.
+- Define the intelligence consumer for each domain (for example, a SOC analyst, incident responder, CISO, or security engineer).
+- Define the question each domain must answer and whether it operates at the tactical, operational, or strategic level.
+
+### Phase 2 - Collection and processing (EDA)
+
+- Document each dataset's provenance, collection or capture methodology, labeling process, limitations, and biases.
+- Load and inspect both datasets using pandas or an equivalent library.
+- Report rows, columns, variable types, missing values, duplicates, infinite values, class balance, and other relevant quality issues.
+- Perform descriptive statistics, cleaning, encoding or normalization where needed, and meaningful seaborn or matplotlib visualizations.
+- Implement reusable processing code shared by both domains whenever possible.
+
+### Phase 3 - Data preparation and feature engineering
+
+- Select or engineer relevant features for each domain.
+- Create training, validation, and test splits without data leakage.
+- Apply suitable transformations, including encoding, scaling, and class balancing where applicable.
+- Document which preparation steps are shared and which are domain-specific, and explain why.
+
+### Phase 4 - Analysis and machine-learning modeling
+
+- Train at least two suitable machine-learning algorithms for each domain.
+- Evaluate models with appropriate metrics, such as accuracy, precision, recall, F1, AUC, and false-positive rate.
+- Account for the operational cost of errors in each domain.
+- Compare the models and justify the selected model for each domain.
+- Include interpretability, such as confusion matrices, feature importance, SHAP, or a similar method.
+
+### Phase 5 - Intelligence production and dissemination
+
+- Produce at least one actionable intelligence product for each domain.
+- Possible products include IOCs or detection rules, MITRE ATT&CK mappings, alerts or threat reports, and machine-readable JSON or STIX 2.1 objects.
+- State the intended consumer, confidence level, uncertainty, and known limitations of every product.
+- Describe how the product would be delivered, such as through a SIEM, dashboard, ticketing system, browser extension, or report.
+- Define how analyst feedback supports threshold tuning, retraining, or other pipeline improvements.
+
+### Phase 6 - Cross-domain comparison, conclusions, and recommendations
+
+- Compare which pipeline stages are reusable and which require domain-specific adaptations.
+- Explain differences in data quality, class imbalance, feature types, and model performance.
+- Summarize the main findings and discuss real-world deployment constraints, including latency, concept drift, adversarial evasion, and privacy.
+- Describe the limitations of the pipeline and datasets and propose practical future work.
+
+### Phase 7 - Presentation and documentation
+
+- Submit end-to-end code, plots, explanatory comments, a short written report, and a PDF presentation.
+- Organize the code as a clear, modular, reusable pipeline that runs for both domains.
+- Include a clear pipeline diagram and readable, labeled visualizations.
+- Make the work reproducible by setting random seeds and documenting library versions.
+- Present the results for both domains; criteria covered for only one domain receive limited credit.
+
 Datasets we are using:
 
 ~~https://zenodo.org/records/10673857~~
