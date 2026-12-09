@@ -1,0 +1,25 @@
+random_seed: 42
+
+domains:
+  tracker_radar:
+    domain_id: "domain1_tracker_radar"
+    title: "Domain 1: Web Tracker & Ad Detection (Tracker Radar ML)"
+    source_type: "huggingface"
+    dataset_name: "olafuraron/tracker-radar-ml"
+    split: "train"
+    target_col: "label"
+    positive_labels: [1, "1", true, "True"]
+    id_col: "domain"                        # For phase 5
+    leakage_cols: ["label_source"]
+    parser_mode: "web_tracker"
+
+  pdf_malware:
+    domain_id: "domain2_pdf_malware"
+    title: "Domain 2: Evasive PDF Malware Detection (CIC-Evasive-PDFMal2022)"
+    source_type: "parquet"
+    raw_path: "../data/raw/PDFMalware2022.parquet"
+    target_col: "Class"
+    positive_labels: ["Malicious", "malicious", 1, "1"]
+    id_col: "FileName"                      # For phase 5
+    leakage_cols: []
+    parser_mode: "pdf_static"

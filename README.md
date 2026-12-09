@@ -29,18 +29,30 @@ The project must implement one reusable cyber-intelligence pipeline for both dom
 
 ### Phase 1 - Intelligence requirements and domain selection
 
-- Select two genuinely different cybersecurity domains and one public or approved dataset for each.
-- Justify each domain and dataset choice in 2-3 sentences.
-- Define the intelligence consumer for each domain (for example, a SOC analyst, incident responder, CISO, or security engineer).
-- Define the question each domain must answer and whether it operates at the tactical, operational, or strategic level.
+    - Select two genuinely different cybersecurity domains and one public or approved dataset for each.
+    - Justify each domain and dataset choice in 2-3 sentences.
+    - Define the intelligence consumer for each domain (for example, a SOC analyst, incident responder, CISO, or security engineer).
+    - Define the question each domain must answer and whether it operates at the tactical, operational, or strategic level.
+
+In the notebook 01_requirements_and_domain.ipynb you can find some text about this.
 
 ### Phase 2 - Collection and processing (EDA)
 
-- Document each dataset's provenance, collection or capture methodology, labeling process, limitations, and biases.
-- Load and inspect both datasets using pandas or an equivalent library.
-- Report rows, columns, variable types, missing values, duplicates, infinite values, class balance, and other relevant quality issues.
-- Perform descriptive statistics, cleaning, encoding or normalization where needed, and meaningful seaborn or matplotlib visualizations.
-- Implement reusable processing code shared by both domains whenever possible.
+    - Document each dataset's provenance, collection or capture methodology, labeling process, limitations, and biases.
+    - Load and inspect both datasets using pandas or an equivalent library.
+    - Report rows, columns, variable types, missing values, duplicates, infinite values, class balance, and other relevant quality issues.
+    - Perform descriptive statistics, cleaning, encoding or normalization where needed, and meaningful seaborn or matplotlib visualizations.
+    - Implement reusable processing code shared by both domains whenever possible.
+
+
+Notebook 02_0_preliminary.ipynb has some manual exploration of each data set to understand them properly.
+
+After that, the phase was developed in the following files:
+
+* **configs/domains.yaml:** Configuration data of each domain.
+* **src/data_processor.py:** Implements the class that cleans the data and produces the output for Phase 3.
+* **src/visualizer.py**: Class that generates graphs and tables about both domains.
+* **notebooks/02_1_processing_and_collection.ipynb:** Where both classes are used.
 
 ### Phase 3 - Data preparation and feature engineering
 
