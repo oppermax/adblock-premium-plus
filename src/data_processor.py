@@ -41,7 +41,13 @@ class DataProcessor:
                 X_out = X_out.drop(columns=["Header"])
 
             # convert any non-numeric column to lowercase and remove unnecesary spaces, ignore parenthesis, etc.
-            bool_map = {"yes": 1.0, "no": 0.0, "true": 1.0, "false": 0.0}
+
+            #bool_map = {"yes": 1.0, "no": 0.0, "true": 1.0, "false": 0.0}
+
+            # Map to the strings "1"/"0", not floats: .str.replace() below only works on text,
+            # so floats were turned into NaN. "unclear" stays NaN on purpose (imputed in Phase 3).
+            bool_map = {"yes": "1", "no": "0", "true": "1", "false": "0"}
+
             for col in X_out.columns:
                 if not pd.api.types.is_numeric_dtype(X_out[col]):
                     cleaned = (

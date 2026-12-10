@@ -6,7 +6,7 @@
 Updated idea: Develop a simple tool that 
 
 1) Classifies a given url into **ad** or **not ad** and outputs the decision to the browser to **block ads**.
-2) Decides if a given pcap file is **malware** and produces an **alert**.
+2) Decides if a given PDF file is **malware** and produces an **alert**.
 
 Refer to Plan.pdf to see the proto-pipeline architecture.
 
