@@ -1,10 +1,16 @@
 random_seed: 42
 
+mlflow:
+  tracking_db: "mlflow.db"
+  artifact_dir: "mlruns"
+  experiment_prefix: "adblock-premium-plus"
+
 domains:
   tracker_radar:
     domain_id: "domain1_tracker_radar"
     title: "Domain 1: Web Tracker & Ad Detection (Tracker Radar ML)"
-    source_type: "huggingface"
+    source_type: "parquet"
+    raw_path: "../data/raw/dataset_us_train.parquet"
     dataset_name: "olafuraron/tracker-radar-ml"
     split: "train"
     target_col: "label"
@@ -12,6 +18,22 @@ domains:
     id_col: "domain"                        # For phase 5
     leakage_cols: ["label_source"]
     parser_mode: "web_tracker"
+
+    preparation:
+      test_size: 0.20
+      val_size: 0.20
+      nzv_max_dominant_freq: 0.995
+      nzv_aggregate_prefix: "api_"
+      corr_threshold: 0.95
+      log_transform: true
+
+    modeling:
+      models: ["logistic_regression", "random_forest", "hist_gradient_boosting"]
+      cv_folds: 5
+      cv_scoring: "average_precision"
+      # FP = blocking a legitimate site (breakage, users uninstall); FN = some data leaks to a tracker
+      cost_fp: 5
+      cost_fn: 1
 
   pdf_malware:
     domain_id: "domain2_pdf_malware"
@@ -23,3 +45,19 @@ domains:
     id_col: "FileName"                      # For phase 5
     leakage_cols: []
     parser_mode: "pdf_static"
+
+    preparation:
+      test_size: 0.20
+      val_size: 0.20
+      nzv_max_dominant_freq: 0.995
+      nzv_aggregate_prefix: null
+      corr_threshold: 0.95
+      log_transform: true
+
+    modeling:
+      models: ["logistic_regression", "random_forest", "hist_gradient_boosting"]
+      cv_folds: 5
+      cv_scoring: "average_precision"
+      # FN = a missed malicious PDF can compromise a host; FP = a few minutes of analyst triage
+      cost_fp: 1
+      cost_fn: 10
