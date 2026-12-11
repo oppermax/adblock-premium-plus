@@ -1,0 +1,14 @@
+[tool.ruff]
+line-length = 120
+extend-exclude = ["notebooks"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+markers = [
+    "data: tests that validate the raw datasets in data/raw",
+    "network: tests that need internet access (HuggingFace)",
+]
