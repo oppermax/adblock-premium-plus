@@ -1,7 +1,8 @@
 from pathlib import Path
+
+import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-import matplotlib.pyplot as plt
 import seaborn as sns
 
 
@@ -26,16 +27,13 @@ class Visualizer:
         num_df = X.select_dtypes(include=[np.number]).copy()
         corr_series = num_df.rank().corrwith(y.rank(), method="pearson").dropna()
         top_corr = corr_series.reindex(corr_series.abs().sort_values(ascending=False).head(12).index)
-        
+
         fig, axes = plt.subplots(2, 2, figsize=(16, 11))
 
         # class balance
         counts = y.value_counts().sort_index()
         labels = ["Benign (0)", "Positive / Threat (1)"]
-        sns.barplot(
-            x=labels, y=counts.values, hue=labels,
-            palette=["#2b5c8f", "#c0392b"], legend=False, ax=axes[0, 0]
-        )
+        sns.barplot(x=labels, y=counts.values, hue=labels, palette=["#2b5c8f", "#c0392b"], legend=False, ax=axes[0, 0])
         axes[0, 0].set_title(f"Class Balance - {self.title}", fontweight="bold")
         axes[0, 0].set_ylabel("Samples")
         for p in axes[0, 0].patches:
@@ -43,15 +41,16 @@ class Visualizer:
             axes[0, 0].annotate(
                 f"{int(h):,}\n({h / len(y) * 100:.1f}%)",
                 (p.get_x() + p.get_width() / 2, h),
-                ha="center", va="bottom", fontweight="bold"
+                ha="center",
+                va="bottom",
+                fontweight="bold",
             )
         axes[0, 0].set_ylim(0, counts.max() * 1.18)
 
         # top 12 Spearman correlation with Target
         bar_colors = ["#c0392b" if v > 0 else "#2b5c8f" for v in top_corr.values]
         sns.barplot(
-            x=top_corr.values, y=top_corr.index, hue=top_corr.index,
-            palette=bar_colors, legend=False, ax=axes[0, 1]
+            x=top_corr.values, y=top_corr.index, hue=top_corr.index, palette=bar_colors, legend=False, ax=axes[0, 1]
         )
         axes[0, 1].set_title("Top 12 Features Correlated with Target (Spearman)", fontweight="bold")
         axes[0, 1].set_xlabel("Spearman Correlation")
@@ -60,8 +59,14 @@ class Visualizer:
         top_8 = top_corr.head(8).index.tolist()
         corr_mat = num_df[top_8].corr(method="spearman")
         sns.heatmap(
-            corr_mat, annot=True, fmt=".2f", cmap="coolwarm",
-            center=0, square=True, cbar_kws={"shrink": 0.75}, ax=axes[1, 0]
+            corr_mat,
+            annot=True,
+            fmt=".2f",
+            cmap="coolwarm",
+            center=0,
+            square=True,
+            cbar_kws={"shrink": 0.75},
+            ax=axes[1, 0],
         )
         axes[1, 0].set_title("Feature Collinearity Heatmap (Top 8)", fontweight="bold")
 
@@ -75,8 +80,12 @@ class Visualizer:
         melted_long = melted.melt(id_vars="Class", var_name="Feature", value_name="log(1 + value)")
 
         sns.boxplot(
-            data=melted_long, x="Feature", y="log(1 + value)", hue="Class",
-            palette=["#2b5c8f", "#c0392b"], ax=axes[1, 1]
+            data=melted_long,
+            x="Feature",
+            y="log(1 + value)",
+            hue="Class",
+            palette=["#2b5c8f", "#c0392b"],
+            ax=axes[1, 1],
         )
         axes[1, 1].set_title("Log-Scaled Distribution of Top 3 Features", fontweight="bold")
 
