@@ -4,9 +4,9 @@ from typing import Any, Dict, List, Optional
 
 import numpy as np
 import pandas as pd
-from sklearn.model_selection import train_test_split
 from sklearn.base import BaseEstimator, TransformerMixin
 from sklearn.impute import SimpleImputer
+from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import FunctionTransformer, StandardScaler
 
@@ -40,7 +40,7 @@ def check_no_leakage(splits) -> pd.DataFrame:
     names = list(splits)
     rows = []
     for i, a in enumerate(names):
-        for b in names[i + 1:]:
+        for b in names[i + 1 :]:
             shared_ids = len(set(splits[a]["ids"]) & set(splits[b]["ids"]))
             ha = pd.util.hash_pandas_object(splits[a]["X"], index=False)
             hb = pd.util.hash_pandas_object(splits[b]["X"], index=False)
@@ -52,19 +52,33 @@ def check_no_leakage(splits) -> pd.DataFrame:
 
 
 def split_summary(splits) -> pd.DataFrame:
-    return pd.DataFrame({
-        name: {"rows": len(s["y"]), "positives": int(s["y"].sum()),
-               "positive_rate_pct": round(float(s["y"].mean() * 100), 2)}
-        for name, s in splits.items()
-    }).T
-
+    return pd.DataFrame(
+        {
+            name: {
+                "rows": len(s["y"]),
+                "positives": int(s["y"].sum()),
+                "positive_rate_pct": round(float(s["y"].mean() * 100), 2),
+            }
+            for name, s in splits.items()
+        }
+    ).T
 
 
 class DomainFeatureBuilder(BaseEstimator, TransformerMixin):
     """Adds engineered features that need domain knowledge (selected by parser_mode)."""
 
-    PDF_ACTIVE_COLS = ["JS", "Javascript", "AA", "OpenAction", "Launch", "EmbeddedFile",
-                       "RichMedia", "XFA", "Acroform", "JBIG2Decode"]
+    PDF_ACTIVE_COLS = [
+        "JS",
+        "Javascript",
+        "AA",
+        "OpenAction",
+        "Launch",
+        "EmbeddedFile",
+        "RichMedia",
+        "XFA",
+        "Acroform",
+        "JBIG2Decode",
+    ]
 
     def __init__(self, mode: Optional[str] = None):
         self.mode = mode
@@ -86,7 +100,7 @@ class DomainFeatureBuilder(BaseEstimator, TransformerMixin):
             num = X.select_dtypes(include=[np.number]).columns
             # the PDF parser writes -1 in (almost) every column when it can't read a file
             X["parse_failed"] = (X[num] == -1).sum(axis=1).ge(5).astype(int)
-            X[num] = X[num].mask(X[num] == -1)            # -1 means "unknown", not a real count
+            X[num] = X[num].mask(X[num] == -1)  # -1 means "unknown", not a real count
             X["stream_gap"] = X["Endstream"] - X["Stream"]  # every opening tag should close
             X["obj_gap"] = X["Endobj"] - X["Obj"]
             active = [c for c in self.PDF_ACTIVE_COLS if c in X.columns]
@@ -97,6 +111,7 @@ class DomainFeatureBuilder(BaseEstimator, TransformerMixin):
             X["cookies_per_site"] = X["total_cookies_sent"] / (X["sites"] + 1)
             X["api_diversity"] = X["distinct_api_count"] / (X["total_api_calls"] + 1)
         return X
+
 
 class NearZeroVarianceFilter(BaseEstimator, TransformerMixin):
     """Drop columns where ONE value covers more than max_dominant_freq of the TRAIN rows.
@@ -110,8 +125,9 @@ class NearZeroVarianceFilter(BaseEstimator, TransformerMixin):
         # share of rows taken by the most common value of each column
         dominant = X.apply(lambda s: s.value_counts(normalize=True, dropna=False).iloc[0])
         self.dropped_ = dominant[dominant > self.max_dominant_freq].index.tolist()
-        self.aggregated_ = ([c for c in self.dropped_ if c.startswith(self.aggregate_prefix)]
-                            if self.aggregate_prefix else [])
+        self.aggregated_ = (
+            [c for c in self.dropped_ if c.startswith(self.aggregate_prefix)] if self.aggregate_prefix else []
+        )
         self.kept_ = [c for c in X.columns if c not in self.dropped_]
         return self
 
@@ -126,6 +142,7 @@ class NearZeroVarianceFilter(BaseEstimator, TransformerMixin):
         extra = [f"rare_{self.aggregate_prefix}hits"] if self.aggregated_ else []
         return np.array(self.kept_ + extra, dtype=object)
 
+
 class CorrelationFilter(BaseEstimator, TransformerMixin):
     """For each pair with |Spearman| > threshold (on TRAIN), drop the column less related to y."""
 
@@ -133,7 +150,7 @@ class CorrelationFilter(BaseEstimator, TransformerMixin):
         self.threshold = threshold
 
     def fit(self, X: pd.DataFrame, y=None):
-        ranks = X.rank()                      # Spearman = Pearson correlation of the ranks
+        ranks = X.rank()  # Spearman = Pearson correlation of the ranks
         corr = ranks.corr().abs()
         if y is not None:
             target_corr = ranks.corrwith(pd.Series(np.asarray(y), index=X.index).rank()).abs().fillna(0)
@@ -156,6 +173,7 @@ class CorrelationFilter(BaseEstimator, TransformerMixin):
     def get_feature_names_out(self, input_features=None):
         return np.array(self.kept_, dtype=object)
 
+
 def signed_log1p(X):
     """log(1+|x|) keeping the sign: tames huge counts, works for negative 'gap' features."""
     return np.sign(X) * np.log1p(np.abs(X))
@@ -166,10 +184,13 @@ def build_preprocessor(domain_cfg: Dict[str, Any], scale: bool) -> Pipeline:
     prep = domain_cfg.get("preparation", {})
     steps = [
         ("domain_features", DomainFeatureBuilder(mode=domain_cfg.get("parser_mode"))),
-        ("nzv_filter", NearZeroVarianceFilter(
-            max_dominant_freq=prep.get("nzv_max_dominant_freq", 0.995),
-            aggregate_prefix=prep.get("nzv_aggregate_prefix"),
-        )),
+        (
+            "nzv_filter",
+            NearZeroVarianceFilter(
+                max_dominant_freq=prep.get("nzv_max_dominant_freq", 0.995),
+                aggregate_prefix=prep.get("nzv_aggregate_prefix"),
+            ),
+        ),
         # median: robust to outliers. add_indicator: adds a 0/1 "was missing" column
         ("impute", SimpleImputer(strategy="median", add_indicator=True)),
         # after imputation, so identical "was missing" columns are de-duplicated too
@@ -195,9 +216,11 @@ def preparation_report(pre: Pipeline, X_train: pd.DataFrame) -> Dict[str, Any]:
         "final_features": len(pre.get_feature_names_out()),
     }
 
+
 def save_splits(splits: Dict[str, Dict[str, Any]], out_dir, domain_id: str) -> None:
     """One parquet file per split: the features + __target__ (label) + __id__ (domain/FileName)."""
     from pathlib import Path
+
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     for name, s in splits.items():
@@ -210,9 +233,13 @@ def save_splits(splits: Dict[str, Dict[str, Any]], out_dir, domain_id: str) -> N
 def load_splits(in_dir, domain_id: str) -> Dict[str, Dict[str, Any]]:
     """Read the three files back into the same structure make_splits returns."""
     from pathlib import Path
+
     splits = {}
     for name in ["train", "val", "test"]:
         df = pd.read_parquet(Path(in_dir) / f"{domain_id}_{name}.parquet")
-        splits[name] = {"X": df.drop(columns=["__target__", "__id__"]),
-                        "y": df["__target__"].astype(int), "ids": df["__id__"]}
+        splits[name] = {
+            "X": df.drop(columns=["__target__", "__id__"]),
+            "y": df["__target__"].astype(int),
+            "ids": df["__id__"],
+        }
     return splits

@@ -40,7 +40,7 @@ class DataProcessor:
 
             # convert any non-numeric column to lowercase and remove unnecesary spaces, ignore parenthesis, etc.
 
-            #bool_map = {"yes": 1.0, "no": 0.0, "true": 1.0, "false": 0.0}
+            # bool_map = {"yes": 1.0, "no": 0.0, "true": 1.0, "false": 0.0}
 
             # Map to the strings "1"/"0", not floats: .str.replace() below only works on text,
             # so floats were turned into NaN. "unclear" stays NaN on purpose (imputed in Phase 3).
