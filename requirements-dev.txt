@@ -1,0 +1,4 @@
+-r requirements.txt
+pyarrow>=14.0
+pytest>=8.0
+ruff>=0.5
