@@ -18,3 +18,4 @@ mlruns/
 .DS_Store
 notebooks/scratch.ipynb
 
+outputs/intel/feedback.csv
