@@ -1,5 +1,5 @@
-from pathlib import Path
 from typing import Any, Dict, Tuple
+
 import numpy as np
 import pandas as pd
 from datasets import load_dataset
@@ -28,16 +28,14 @@ class DataProcessor:
 
     def _apply_domain_coercion(self, X: pd.DataFrame) -> pd.DataFrame:
         """Applies different types of cleaning, depending on data type"""
-        mode = self.cfg.get("parser_mode") # parse_mode is defined in domains.yaml
+        mode = self.cfg.get("parser_mode")  # parse_mode is defined in domains.yaml
         X_out = X.copy()
 
-        if mode == "pdf_static": # domain 2
+        if mode == "pdf_static":  # domain 2
             # this part is explained in the README.md
             if "Header" in X_out.columns:
                 header_str = X_out["Header"].astype(str).str.strip()
-                X_out["has_valid_header"] = header_str.str.contains(
-                    r"%PDF-1\.[0-7]", regex=True, na=False
-                ).astype(int)
+                X_out["has_valid_header"] = header_str.str.contains(r"%PDF-1\.[0-7]", regex=True, na=False).astype(int)
                 X_out = X_out.drop(columns=["Header"])
 
             # convert any non-numeric column to lowercase and remove unnecesary spaces, ignore parenthesis, etc.
@@ -60,7 +58,7 @@ class DataProcessor:
                     )
                     X_out[col] = pd.to_numeric(cleaned, errors="coerce")
         # change True/False in 1/0
-        elif mode == "web_tracker": # domain 1
+        elif mode == "web_tracker":  # domain 1
             for col in X_out.columns:
                 if pd.api.types.is_bool_dtype(X_out[col]):
                     X_out[col] = X_out[col].astype(int)
@@ -74,21 +72,10 @@ class DataProcessor:
 
         # modify target so it's binary
         pos_set = {str(v).strip().lower() for v in self.cfg["positive_labels"]}
-        y = (
-            df[target_col]
-            .astype(str)
-            .str.strip()
-            .str.lower()
-            .isin(pos_set)
-            .astype(int)
-        )
+        y = df[target_col].astype(str).str.strip().str.lower().isin(pos_set).astype(int)
 
         # remove from X identifiers (we will use them in phase 5)
-        sample_ids = (
-            df[id_col].copy()
-            if (id_col and id_col in df.columns)
-            else pd.Series(df.index, index=df.index)
-        )
+        sample_ids = df[id_col].copy() if (id_col and id_col in df.columns) else pd.Series(df.index, index=df.index)
 
         # create characteristic matrix removing target, ID and leakage
         cols_to_drop = [c for c in [target_col, id_col] + leakage_cols if c and c in df.columns]
