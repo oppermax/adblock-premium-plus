@@ -110,3 +110,50 @@ https://huggingface.co/datasets/olafuraron/tracker-radar-ml/blob/main/README.md
 - **License:** [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)
 - **Local path:** `data/raw/dataset_us_train.parquet`
 - **Modifications:** None.
+## Dataset2
+
+- **Name:** CIC-Evasive-PDFMal2022
+- **Author:** Canadian Institute for Cybersecurity (CIC), University of New Brunswick
+- **Source:** https://www.unb.ca/cic/datasets/pdfmal-2022.html
+- **Local path:** `data/raw/PDFMalware2022.parquet`
+- **Content:** 10,023 PDF files described by 33 columns of static features (file name, header, structure counts, etc.) plus the `Class` label.
+- **Class balance (raw):** 5,555 `Malicious` / 4,468 `Benign`.
+- **Processing:** `Header` is converted to `has_valid_header`, `FileName` is kept only as a sample ID, and the remaining columns are coerced to numeric (see `src/data_processor.py` and `configs/domains.yaml`).
+- **Modifications:** None to the raw file (converted to parquet).
+
+## Development, CI/CD and dependencies
+
+### Local setup
+
+```bash
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements-dev.txt   # runtime + dev tools (pytest, ruff, pyarrow)
+ruff check .                          # lint (add --fix to autofix)
+ruff format src tests                 # format
+pytest -v                             # tests
+pytest -m "not data"                  # skip the real-dataset checks
+```
+
+Tool settings live in `pyproject.toml` (notebooks are excluded from linting).
+
+### Tests
+
+- `tests/test_data_processor.py`: unit tests for `DataProcessor` on small synthetic data.
+- `tests/test_datasets.py`: data-quality checks on the committed parquet files (schema, binary target, class balance, null rate after processing) and on `configs/domains.yaml`. Thresholds are set slightly outside today's observed values; `python scripts/thresholds.py` prints the current numbers. Update them deliberately when the data changes.
+- The Tracker Radar dataset is downloaded from HuggingFace and is not checked in CI to avoid network flakiness.
+
+### GitHub Actions
+
+`.github/workflows/ci.yml` runs on pushes to `main` and on every pull request:
+
+| Job | What it does |
+| --- | --- |
+| `lint` | `ruff check .` and `ruff format --check src tests` |
+| `test` | `pytest` on Python 3.10 and 3.12 (one job per version) |
+| `notebooks` | validates that the `.ipynb` files are well-formed (does not execute them) |
+
+### Dependency handling
+
+- `requirements.txt` holds runtime dependencies and `requirements-dev.txt` adds the dev tools. Both use bounded ranges (for example `ruff>=0.17,<0.18`) so a new major release cannot break CI unannounced.
+- A lower bound should be a version that is actually known to work, and it must be installable on every Python version in the CI matrix.
+- Dependabot (`.github/dependabot.yml`) checks pip and GitHub Actions monthly and groups all updates of each ecosystem into a single PR. It only opens a PR when a release no longer fits the range. Merge it only if CI is green on all Python versions.
