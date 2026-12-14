@@ -28,7 +28,7 @@ domains:
       log_transform: true
 
     modeling:
-      models: ["logistic_regression", "random_forest", "hist_gradient_boosting"]
+      models: ["logistic_regression", "random_forest", "hist_gradient_boosting", "knn"]
       cv_folds: 5
       cv_scoring: "average_precision"
       # FP = blocking a legitimate site (breakage, users uninstall); FN = some data leaks to a tracker
@@ -55,7 +55,7 @@ domains:
       log_transform: true
 
     modeling:
-      models: ["logistic_regression", "random_forest", "hist_gradient_boosting"]
+      models: ["logistic_regression", "random_forest", "hist_gradient_boosting", "knn"]
       cv_folds: 5
       cv_scoring: "average_precision"
       # FN = a missed malicious PDF can compromise a host; FP = a few minutes of analyst triage

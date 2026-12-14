@@ -30,6 +30,7 @@ from sklearn.metrics import (
     roc_auc_score,
 )
 from sklearn.model_selection import GridSearchCV, StratifiedKFold
+from sklearn.neighbors import KNeighborsClassifier
 from sklearn.pipeline import Pipeline
 
 from .feature_engineering import build_preprocessor
@@ -39,7 +40,7 @@ os.environ.setdefault("MLFLOW_DISABLE_TELEMETRY", "true")  # don't send usage da
 
 
 def get_model_zoo(seed: int) -> Dict[str, Dict[str, Any]]:
-    """The three models, each with a small grid of settings to try."""
+    """The four models, each with a small grid of settings to try."""
     return {
         "logistic_regression": {
             "estimator": LogisticRegression(max_iter=5000, class_weight="balanced", random_state=seed),
@@ -57,6 +58,11 @@ def get_model_zoo(seed: int) -> Dict[str, Dict[str, Any]]:
             "estimator": HistGradientBoostingClassifier(class_weight="balanced", random_state=seed),
             "grid": {"clf__learning_rate": [0.05, 0.1], "clf__max_leaf_nodes": [15, 31]},
             "scale": False,
+        },
+        "knn": {
+            "estimator": KNeighborsClassifier(n_jobs=-1),
+            "grid": {"clf__n_neighbors": [5, 15, 31], "clf__weights": ["uniform", "distance"]},
+            "scale": True,  # distance-based, so features must be on the same scale
         },
     }
 
@@ -332,6 +338,11 @@ class ModelTrainer:
         )
         if self.best_name == "logistic_regression":
             explainer = shap.LinearExplainer(clf, prep.transform(splits["train"]["X"]))
+        elif self.best_name == "knn":
+            # KNN has no fast explainer: use the model-agnostic one on a small background/sample
+            background = shap.kmeans(prep.transform(splits["train"]["X"]), 25)
+            X_s = X_s[:100]
+            explainer = shap.KernelExplainer(clf.predict_proba, background)
         else:
             explainer = shap.TreeExplainer(clf)
         sv = explainer.shap_values(X_s)
