@@ -207,7 +207,12 @@ class ModelTrainer:
             mlflow.log_table(table.reset_index(), "model_comparison.json")
             best = self.results[self.best_name]
             kwargs = dict(
-                name="selected_model", input_example=X_tr.head(5), registered_model_name=f"{self.domain_id}_classifier"
+                name="selected_model",
+                input_example=X_tr.head(5),
+                registered_model_name=f"{self.domain_id}_classifier",
+                pyfunc_predict_fn="predict_proba",
+                metadata={"threshold": best["threshold"], "positive_class": 1},
+                signature=mlflow.models.infer_signature(X_tr.head(5), best["model"].predict_proba(X_tr.head(5))),
             )
             try:
                 mlflow.sklearn.log_model(
@@ -251,7 +256,7 @@ class ModelTrainer:
     def plot_confusion_matrices(self, splits):
         y_te = splits["test"]["y"]
         fig, axes = plt.subplots(1, len(self.results), figsize=(5 * len(self.results), 4))
-        for ax, (name, r) in zip(axes, self.results.items()):
+        for ax, (name, r) in zip(np.atleast_1d(axes), self.results.items()):
             ConfusionMatrixDisplay.from_predictions(
                 y_te,
                 (r["p_test"] >= r["threshold"]).astype(int),
