@@ -13,3 +13,9 @@ data/interim/*
 data/processed/*
 !data/processed/.gitkeep
 
+mlflow.db
+mlruns/
+.DS_Store
+notebooks/scratch.ipynb
+
+outputs/intel/feedback.csv

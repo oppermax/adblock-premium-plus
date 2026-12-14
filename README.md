@@ -6,7 +6,7 @@
 Updated idea: Develop a simple tool that 
 
 1) Classifies a given url into **ad** or **not ad** and outputs the decision to the browser to **block ads**.
-2) Decides if a given pcap file is **malware** and produces an **alert**.
+2) Decides if a given PDF file is **malware** and produces an **alert**.
 
 Refer to Plan.pdf to see the proto-pipeline architecture.
 
@@ -61,6 +61,8 @@ After that, the phase was developed in the following files:
 - Apply suitable transformations, including encoding, scaling, and class balancing where applicable.
 - Document which preparation steps are shared and which are domain-specific, and explain why.
 
+**Status: done** - `notebooks/03_data_preparation.ipynb`, code in `src/feature_engineering.py`, settings in the `preparation:` block of `configs/domains.yaml`. Splits saved in `data/processed/`.
+
 ### Phase 4 - Analysis and machine-learning modeling
 
 - Train at least two suitable machine-learning algorithms for each domain.
@@ -68,6 +70,20 @@ After that, the phase was developed in the following files:
 - Account for the operational cost of errors in each domain.
 - Compare the models and justify the selected model for each domain.
 - Include interpretability, such as confusion matrices, feature importance, SHAP, or a similar method.
+
+**Status: done** - `notebooks/04_modeling_and_evaluation.ipynb`, code in `src/modeling.py`, settings in the `modeling:` block. Three models per domain, cost-based thresholds, SHAP + permutation importance, everything tracked in MLflow (`mlflow ui --backend-store-uri sqlite:///mlflow.db`). Selected models in `outputs/models/<domain_id>/` for Phase 5.
+
+Registered MLflow models expose class probabilities through the pyfunc interface. To reproduce the cost-based predictions, load the specific model version and apply its stored threshold to the positive-class probability:
+
+```python
+import mlflow.pyfunc
+
+model = mlflow.pyfunc.load_model("models:/<domain_id>_classifier/<version>")
+probabilities = model.predict(X)
+predictions = (probabilities[:, 1] >= model.metadata.metadata["threshold"]).astype(int)
+```
+
+The columns are ordered as classes 0 (benign), 1 (threat). The sklearn flavor's `predict()` still uses its default decision rule.
 
 ### Phase 5 - Intelligence production and dissemination
 
@@ -77,12 +93,16 @@ After that, the phase was developed in the following files:
 - Describe how the product would be delivered, such as through a SIEM, dashboard, ticketing system, browser extension, or report.
 - Define how analyst feedback supports threshold tuning, retraining, or other pipeline improvements.
 
+**Status: done** - `notebooks/05_production_and_dissemination.ipynb`, code in `src/intel_products.py` (alerts, ATT&CK mapping, STIX 2.1, blocklist, report) and `src/feedback.py` (verdicts, allowlist, threshold re-tuning, PSI drift, retraining trigger). Products are written to `outputs/intel/`. Fake SOC dashboard: `streamlit run app/soc_dashboard.py` (from the project root).
+
 ### Phase 6 - Cross-domain comparison, conclusions, and recommendations
 
 - Compare which pipeline stages are reusable and which require domain-specific adaptations.
 - Explain differences in data quality, class imbalance, feature types, and model performance.
 - Summarize the main findings and discuss real-world deployment constraints, including latency, concept drift, adversarial evasion, and privacy.
 - Describe the limitations of the pipeline and datasets and propose practical future work.
+
+**Status: done** - `notebooks/06_cross_domain_conclusions.ipynb` (reuse vs adaptation table, data and results comparison against simple rules, latency, deployment constraints, findings, limitations, future work).
 
 ### Phase 7 - Presentation and documentation
 
@@ -106,6 +126,7 @@ https://huggingface.co/datasets/olafuraron/tracker-radar-ml/blob/main/README.md
 - **License:** [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)
 - **Local path:** `data/raw/dataset_us_train.parquet`
 - **Modifications:** None.
+
 ## Dataset2
 
 - **Name:** CIC-Evasive-PDFMal2022

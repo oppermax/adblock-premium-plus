@@ -28,7 +28,7 @@ flowchart TD
 
     %% Inputs
     InputURL[/input url/] --> BM1
-    InputPCAP[/input pcap/] --> BM2
+    InputPDF[/input PDF file/] --> BM2
 
     %% Combined engine
     BM1 --> Engine(("Adblock<br/>&<br/>Malware"))
@@ -36,10 +36,22 @@ flowchart TD
 
     %% Outputs
     Engine --> OutURL["Ad or not?<br/>[url]"]
-    Engine --> OutPCAP["Malware or not?<br/>[pcap]"]
+    Engine --> OutPDF["Malware or not?<br/>[PDF]"]
 
-    OutURL --> Browser[Browser]
-    OutPCAP --> Antivirus[Antivirus]
+   %% OutURL --> Browser[Browser]
+   %% OutPDF --> Antivirus[Antivirus]
+
+    %% Phase 5 - intelligence products and delivery
+    OutURL --> Blocklist["Blocklist (uBlock / hosts)<br/>+ STIX indicators + report"]
+    OutPDF --> Alert["SOC alert JSON: severity, SHAP reasons,<br/>MITRE ATT&CK + STIX bundle"]
+    Blocklist --> Browser[Browser extension / DNS]
+    Alert --> SOC[SOC dashboard]
+
+    %% Feedback loop
+    Browser -->|"site broke = false positive"| Feedback[("Feedback<br/>verdicts + drift (PSI)")]
+    SOC -->|"analyst verdict"| Feedback
+    Feedback -->|"allowlist, new threshold"| Engine
+    Feedback -.->|"retrain trigger"| ModelTesting
 
     %% Styling to match the shaded boxes and layout
     style BM1 fill:#d3d3d3,stroke:#333,stroke-width:2px
