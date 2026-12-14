@@ -1,4 +1,4 @@
 -r requirements.txt
-pyarrow>=25.0,<27
-pytest>=9.0,<10
-ruff>=0.17,<0.18
+pyarrow>=26.0.1,<27
+pytest>=9.2.0,<10
+ruff>=0.17.7,<0.18
