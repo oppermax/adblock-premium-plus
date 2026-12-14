@@ -135,7 +135,10 @@ class NearZeroVarianceFilter(BaseEstimator, TransformerMixin):
         out = X[self.kept_].copy()
         if self.aggregated_:
             # how many of the rare APIs does this row use?
-            out[f"rare_{self.aggregate_prefix}hits"] = (X[self.aggregated_].fillna(0) > 0).sum(axis=1)
+            hits = X[self.aggregated_].fillna(0) > 0
+            if self.aggregate_prefix == "api_":
+                hits.columns = hits.columns.str.replace(r"^api_count_", "api_", regex=True)
+            out[f"rare_{self.aggregate_prefix}hits"] = hits.T.groupby(level=0, sort=False).any().sum(axis=0)
         return out
 
     def get_feature_names_out(self, input_features=None):
