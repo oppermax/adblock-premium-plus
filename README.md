@@ -73,6 +73,18 @@ After that, the phase was developed in the following files:
 
 **Status: done** - `notebooks/04_modeling_and_evaluation.ipynb`, code in `src/modeling.py`, settings in the `modeling:` block. Three models per domain, cost-based thresholds, SHAP + permutation importance, everything tracked in MLflow (`mlflow ui --backend-store-uri sqlite:///mlflow.db`). Selected models in `outputs/models/<domain_id>/` for Phase 5.
 
+Registered MLflow models expose class probabilities through the pyfunc interface. To reproduce the cost-based predictions, load the specific model version and apply its stored threshold to the positive-class probability:
+
+```python
+import mlflow.pyfunc
+
+model = mlflow.pyfunc.load_model("models:/<domain_id>_classifier/<version>")
+probabilities = model.predict(X)
+predictions = (probabilities[:, 1] >= model.metadata.metadata["threshold"]).astype(int)
+```
+
+The columns are ordered as classes 0 (benign), 1 (threat). The sklearn flavor's `predict()` still uses its default decision rule.
+
 ### Phase 5 - Intelligence production and dissemination
 
 - Produce at least one actionable intelligence product for each domain.

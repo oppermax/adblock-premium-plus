@@ -207,7 +207,12 @@ class ModelTrainer:
             mlflow.log_table(table.reset_index(), "model_comparison.json")
             best = self.results[self.best_name]
             kwargs = dict(
-                name="selected_model", input_example=X_tr.head(5), registered_model_name=f"{self.domain_id}_classifier"
+                name="selected_model",
+                input_example=X_tr.head(5),
+                registered_model_name=f"{self.domain_id}_classifier",
+                pyfunc_predict_fn="predict_proba",
+                metadata={"threshold": best["threshold"], "positive_class": 1},
+                signature=mlflow.models.infer_signature(X_tr.head(5), best["model"].predict_proba(X_tr.head(5))),
             )
             try:
                 mlflow.sklearn.log_model(
