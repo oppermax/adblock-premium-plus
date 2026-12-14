@@ -93,12 +93,16 @@ The columns are ordered as classes 0 (benign), 1 (threat). The sklearn flavor's 
 - Describe how the product would be delivered, such as through a SIEM, dashboard, ticketing system, browser extension, or report.
 - Define how analyst feedback supports threshold tuning, retraining, or other pipeline improvements.
 
+**Status: done** - `notebooks/05_production_and_dissemination.ipynb`, code in `src/intel_products.py` (alerts, ATT&CK mapping, STIX 2.1, blocklist, report) and `src/feedback.py` (verdicts, allowlist, threshold re-tuning, PSI drift, retraining trigger). Products are written to `outputs/intel/`. Fake SOC dashboard: `streamlit run app/soc_dashboard.py` (from the project root).
+
 ### Phase 6 - Cross-domain comparison, conclusions, and recommendations
 
 - Compare which pipeline stages are reusable and which require domain-specific adaptations.
 - Explain differences in data quality, class imbalance, feature types, and model performance.
 - Summarize the main findings and discuss real-world deployment constraints, including latency, concept drift, adversarial evasion, and privacy.
 - Describe the limitations of the pipeline and datasets and propose practical future work.
+
+**Status: done** - `notebooks/06_cross_domain_conclusions.ipynb` (reuse vs adaptation table, data and results comparison against simple rules, latency, deployment constraints, findings, limitations, future work).
 
 ### Phase 7 - Presentation and documentation
 
@@ -122,6 +126,7 @@ https://huggingface.co/datasets/olafuraron/tracker-radar-ml/blob/main/README.md
 - **License:** [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)
 - **Local path:** `data/raw/dataset_us_train.parquet`
 - **Modifications:** None.
+
 ## Dataset2
 
 - **Name:** CIC-Evasive-PDFMal2022
