@@ -6,7 +6,7 @@
 Updated idea: Develop a simple tool that 
 
 1) Classifies a given url into **ad** or **not ad** and outputs the decision to the browser to **block ads**.
-2) Decides if a given pcap file is **malware** and produces an **alert**.
+2) Decides if a given PDF file is **malware** and produces an **alert**.
 
 Refer to Plan.pdf to see the proto-pipeline architecture.
 
@@ -61,6 +61,8 @@ After that, the phase was developed in the following files:
 - Apply suitable transformations, including encoding, scaling, and class balancing where applicable.
 - Document which preparation steps are shared and which are domain-specific, and explain why.
 
+**Status: done** - `notebooks/03_data_preparation.ipynb`, code in `src/feature_engineering.py`, settings in the `preparation:` block of `configs/domains.yaml`. Splits saved in `data/processed/`.
+
 ### Phase 4 - Analysis and machine-learning modeling
 
 - Train at least two suitable machine-learning algorithms for each domain.
@@ -68,6 +70,20 @@ After that, the phase was developed in the following files:
 - Account for the operational cost of errors in each domain.
 - Compare the models and justify the selected model for each domain.
 - Include interpretability, such as confusion matrices, feature importance, SHAP, or a similar method.
+
+**Status: done** - `notebooks/04_modeling_and_evaluation.ipynb`, code in `src/modeling.py`, settings in the `modeling:` block. Three models per domain, cost-based thresholds, SHAP + permutation importance, everything tracked in MLflow (`mlflow ui --backend-store-uri sqlite:///mlflow.db`). Selected models in `outputs/models/<domain_id>/` for Phase 5.
+
+Registered MLflow models expose class probabilities through the pyfunc interface. To reproduce the cost-based predictions, load the specific model version and apply its stored threshold to the positive-class probability:
+
+```python
+import mlflow.pyfunc
+
+model = mlflow.pyfunc.load_model("models:/<domain_id>_classifier/<version>")
+probabilities = model.predict(X)
+predictions = (probabilities[:, 1] >= model.metadata.metadata["threshold"]).astype(int)
+```
+
+The columns are ordered as classes 0 (benign), 1 (threat). The sklearn flavor's `predict()` still uses its default decision rule.
 
 ### Phase 5 - Intelligence production and dissemination
 
