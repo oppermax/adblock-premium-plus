@@ -251,7 +251,7 @@ class ModelTrainer:
     def plot_confusion_matrices(self, splits):
         y_te = splits["test"]["y"]
         fig, axes = plt.subplots(1, len(self.results), figsize=(5 * len(self.results), 4))
-        for ax, (name, r) in zip(axes, self.results.items()):
+        for ax, (name, r) in zip(np.atleast_1d(axes), self.results.items()):
             ConfusionMatrixDisplay.from_predictions(
                 y_te,
                 (r["p_test"] >= r["threshold"]).astype(int),
