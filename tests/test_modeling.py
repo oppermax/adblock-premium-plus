@@ -27,9 +27,7 @@ def test_registered_model_exposes_probabilities_and_selected_threshold(tmp_path,
     X = pd.DataFrame({"feature": [-3.0, -2.0, -1.0, -0.5, 0.5, 1.0, 2.0, 3.0]})
     y = np.array([0, 0, 0, 0, 1, 1, 1, 1])
     splits = {name: {"X": X, "y": y} for name in ("train", "val", "test")}
-    trainer = modeling.ModelTrainer(
-        {"domain_id": "test", "title": "test", "modeling": {"cv_folds": 2}}, {}
-    )
+    trainer = modeling.ModelTrainer({"domain_id": "test", "title": "test", "modeling": {"cv_folds": 2}}, {})
     trainer.run(splits)
 
     model = mlflow.pyfunc.load_model("models:/test_classifier/1")
