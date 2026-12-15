@@ -118,6 +118,7 @@ def trusted_skops_types(model) -> List[str]:
 
 class ModelTrainer:
     """Train, compare, evaluate, and track ML models for one domain."""
+
     def __init__(self, domain_cfg: Dict[str, Any], mlflow_cfg: Dict[str, Any], seed: int = 42):
         self.cfg = domain_cfg
         self.mcfg = domain_cfg.get("modeling", {})
