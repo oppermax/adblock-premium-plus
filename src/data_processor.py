@@ -6,6 +6,7 @@ from datasets import load_dataset
 
 
 class DataProcessor:
+    """Load and clean datasets using domain-specific configurations."""
     def __init__(self, domain_cfg: Dict[str, Any]):
         self.cfg = domain_cfg
         self.domain_id = domain_cfg["domain_id"]
@@ -66,6 +67,14 @@ class DataProcessor:
         return X_out
 
     def process(self, df: pd.DataFrame) -> Tuple[pd.DataFrame, pd.Series, pd.Series, Dict[str, Any]]:
+        """Prepare a dataset for subsequent feature engineering.
+
+        Encodes binary labels, separates identifiers, removes
+        leakage-prone columns, and cleans redundant or invalid data.
+
+        Returns:
+            Cleaned features, labels, sample IDs, and an audit report.
+        """
         target_col = self.cfg["target_col"]
         id_col = self.cfg.get("id_col")
         leakage_cols = [c for c in self.cfg.get("leakage_cols", []) if c in df.columns]
