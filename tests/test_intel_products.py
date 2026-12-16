@@ -46,3 +46,20 @@ def test_feedback_helpers():
     assert allowlist(fb) == ["y"]
     r = retune_threshold(fb, cost_fp=1, cost_fn=1, current=0.5, min_items=30)
     assert r["changed"] is False and r["new"] == 0.5  # too little feedback: keep the threshold
+
+
+def test_explainer_works_for_tree_and_linear_models():
+    from sklearn.ensemble import RandomForestClassifier
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.pipeline import Pipeline
+    from sklearn.preprocessing import StandardScaler
+
+    from src.intel_products import Explainer
+
+    rng = np.random.default_rng(0)
+    X = pd.DataFrame(rng.normal(size=(200, 3)), columns=["a", "b", "c"])
+    y = (X["a"] > 0).astype(int)
+    for clf in [RandomForestClassifier(n_estimators=20, random_state=0), LogisticRegression()]:
+        model = Pipeline([("prep", StandardScaler().set_output(transform="pandas")), ("clf", clf)]).fit(X, y)
+        reasons = Explainer(model, background=X).top_reasons(X.iloc[[0]], k=2)
+        assert len(reasons) == 2 and {"feature", "shap_push"} <= set(reasons[0])
