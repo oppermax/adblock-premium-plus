@@ -19,7 +19,19 @@ COLUMNS = ["time", "domain_id", "item_id", "score", "verdict", "source"]
 def record_feedback(
     domain_id: str, item_id: str, score: float, verdict: int, source: str = "analyst", path: Path = FEEDBACK_PATH
 ) -> None:
-    """Append one verdict. Called by the dashboard buttons."""
+    """Append an analyst verdict to the feedback CSV file.
+
+    Creates the file if needed and records the model score,
+    analyst decision, source, and UTC timestamp.
+
+    Args:
+        domain_id: Cybersecurity domain identifier.
+        item_id: Identifier of the reviewed item.
+        score: Model prediction score.
+        verdict: Analyst decision (1 = malicious, 0 = benign).
+        source: Origin of the feedback.
+        path: Destination CSV file.
+    """
     path.parent.mkdir(parents=True, exist_ok=True)
     row = pd.DataFrame(
         [
@@ -38,6 +50,17 @@ def record_feedback(
 
 
 def load_feedback(domain_id: Optional[str] = None, path: Path = FEEDBACK_PATH) -> pd.DataFrame:
+    """Load analyst feedback, keeping the latest verdict per item.
+
+    Returns an empty DataFrame if the CSV does not exist.
+
+    Args:
+        domain_id: Optional domain identifier used to filter records.
+        path: Path to the feedback CSV file.
+
+    Returns:
+        DataFrame containing the latest verdicts for each item.
+    """
     if not Path(path).exists():
         return pd.DataFrame(columns=COLUMNS)
     fb = pd.read_csv(path)
@@ -79,7 +102,9 @@ def retune_threshold(
 
 
 def retrain_check(fb: pd.DataFrame, n_needed: int = 500, drift: Optional[pd.DataFrame] = None) -> Dict[str, Any]:
-    """Retrain when enough new labels exist, or when the incoming data has drifted."""
+    """Recommend retraining when enough new labels are collected
+    or when any feature exceeds the PSI drift threshold (0.25).
+    """
     drifted = [] if drift is None else drift.loc[drift["psi"] > 0.25, "feature"].tolist()
     return {
         "new_labels": len(fb),
@@ -90,8 +115,13 @@ def retrain_check(fb: pd.DataFrame, n_needed: int = 500, drift: Optional[pd.Data
 
 
 def psi(expected: Iterable[float], actual: Iterable[float], bins: int = 10) -> float:
-    """Population Stability Index: how much a feature's distribution moved.
-    < 0.1 stable, 0.1-0.25 moderate change, > 0.25 significant drift (common rule of thumb)."""
+    """Compute the Population Stability Index (PSI) between two distributions.
+
+    Interpretation (rule of thumb):
+        PSI < 0.10: Stable distribution.
+        PSI 0.10-0.25: Moderate change.
+        PSI > 0.25: Significant drift.
+    """
     e = pd.Series(expected).dropna().to_numpy(dtype=float)
     a = pd.Series(actual).dropna().to_numpy(dtype=float)
     if len(e) == 0 or len(a) == 0:
@@ -109,6 +139,19 @@ def psi(expected: Iterable[float], actual: Iterable[float], bins: int = 10) -> f
 
 
 def drift_report(X_ref: pd.DataFrame, X_new: pd.DataFrame, features: Iterable[str]) -> pd.DataFrame:
+    """Generate a feature-level data drift report using PSI.
+
+    Compares reference and new data distributions, ranking features
+    by PSI and classifying their stability.
+
+    Args:
+        X_ref: Reference dataset.
+        X_new: New dataset to compare.
+        features: Feature names to evaluate.
+
+    Returns:
+        DataFrame with feature names, PSI values, and drift status.
+    """
     rows = [{"feature": f, "psi": round(psi(X_ref[f], X_new[f]), 4)} for f in features]
     df = pd.DataFrame(rows).sort_values("psi", ascending=False).reset_index(drop=True)
     df["status"] = pd.cut(df["psi"], [-np.inf, 0.1, 0.25, np.inf], labels=["stable", "moderate", "drift"])
@@ -124,8 +167,23 @@ def simulate_feedback(
     audit_rate: float = 0.10,
     seed: int = 42,
 ) -> pd.DataFrame:
-    """Demo only: pretend analysts reviewed every alert + a random audit of non-alerts.
-    The 'verdict' is the true label from the dataset."""
+    """Simulate analyst feedback using known dataset labels.
+
+    Reviews all triggered alerts and randomly audits a proportion
+    of non-alerts. True labels are used as simulated verdicts.
+
+    Args:
+        domain_id: Cybersecurity domain identifier.
+        ids: Identifiers of the evaluated items.
+        scores: Model prediction scores.
+        y_true: Ground-truth labels used as simulated verdicts.
+        threshold: Decision threshold for triggering alerts.
+        audit_rate: Fraction of non-alerts randomly reviewed.
+        seed: Random seed for reproducibility.
+
+    Returns:
+        DataFrame containing the simulated analyst feedback.
+    """
     rng = np.random.default_rng(seed)
     df = pd.DataFrame({"item_id": list(ids), "score": scores, "verdict": np.asarray(list(y_true), dtype=int)})
     alerted = df["score"] >= threshold

@@ -68,6 +68,11 @@ def get_model_zoo(seed: int) -> Dict[str, Dict[str, Any]]:
 
 
 def compute_metrics(y_true, proba, threshold: float, cost_fp: float, cost_fn: float) -> Dict[str, float]:
+    """Evaluate predictions using classification metrics and error costs.
+
+    Computes accuracy, precision, recall, F1, AUC, confusion
+    matrix counts, and the weighted cost per 1,000 predictions.
+    """
     pred = (proba >= threshold).astype(int)
     tn, fp, fn, tp = confusion_matrix(y_true, pred, labels=[0, 1]).ravel()
     return {
@@ -112,6 +117,8 @@ def trusted_skops_types(model) -> List[str]:
 
 
 class ModelTrainer:
+    """Train, compare, evaluate, and track ML models for one domain."""
+
     def __init__(self, domain_cfg: Dict[str, Any], mlflow_cfg: Dict[str, Any], seed: int = 42):
         self.cfg = domain_cfg
         self.mcfg = domain_cfg.get("modeling", {})
@@ -136,6 +143,15 @@ class ModelTrainer:
         mlflow.set_experiment(exp_name)
 
     def run(self, splits: Dict[str, Dict[str, Any]]) -> pd.DataFrame:
+        """Train and compare candidate models using the provided data splits.
+
+        Performs cross-validation on training data, selects thresholds
+        using validation costs, evaluates on test data, and logs
+        experiments and the selected model to MLflow.
+
+        Returns:
+            DataFrame comparing model performance and error costs.
+        """
         X_tr, y_tr = splits["train"]["X"], splits["train"]["y"]
         X_va, y_va = splits["val"]["X"], splits["val"]["y"]
         X_te, y_te = splits["test"]["X"], splits["test"]["y"]
@@ -229,6 +245,12 @@ class ModelTrainer:
         return table
 
     def comparison_table(self) -> pd.DataFrame:
+        """Summarize model metrics and rank candidates by validation cost.
+
+        Returns:
+            DataFrame containing cross-validation scores, selected
+            thresholds, test metrics, and model selection status.
+        """
         rows = {}
         for name, r in self.results.items():
             rows[name] = {
@@ -365,6 +387,14 @@ class ModelTrainer:
 
     # ---------- export for Phase 5 ----------
     def save_selected(self, splits) -> Dict[str, Any]:
+        """Export the selected model and its metadata for Phase 5.
+
+        Saves the trained pipeline and a JSON file containing
+        its threshold, evaluation metrics, and SHA-256 hashes.
+
+        Returns:
+            Dictionary containing the exported model metadata.
+        """
         r = self.results[self.best_name]
         path = self.model_dir / "selected_model.joblib"
         joblib.dump(r["model"], path)
