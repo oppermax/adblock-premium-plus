@@ -1,3 +1,4 @@
+# ruff: noqa: E501  (embedded HTML/CSS)
 """Model lifecycle automation used by the GitHub Actions workflows.
 
     python scripts/ml_lifecycle.py train --mode check   [--domain pdf_malware]   # PR gate: fail on regression
@@ -92,7 +93,7 @@ def cmd_train(args) -> int:
         "| domain | model | PR-AUC | recall | FPR | cost/1k | champion cost/1k | verdict |",
         "|---|---|---|---|---|---|---|---|",
     ]
-    failed, promoted = False, []
+    failed, promoted, results = False, [], []
     for key, dcfg in select_domains(cfg, args.domain).items():
         splits = prepare_splits(dcfg, seed)
         trainer = ModelTrainer(dcfg, cfg["mlflow"], seed)
@@ -116,11 +117,22 @@ def cmd_train(args) -> int:
             promoted.append(key)
         if args.mode == "promote" and key in promoted:
             trainer.save_selected(splits)
+        results.append(
+            {
+                "domain": key,
+                "model": trainer.best_name,
+                "metrics": {k: float(cand[k]) for k in ("pr_auc", "recall", "fpr", "cost_per_1k")},
+                "champion_cost_per_1k": float(champ["cost_per_1k"]) if champ else None,
+                "verdict": verdict,
+                "ok": not verdict.startswith("REGRESSION"),
+            }
+        )
         rows.append(
             f"| {key} | {trainer.best_name} | {cand['pr_auc']:.4f} | {cand['recall']:.4f} | {cand['fpr']:.4f} "
             f"| {cand['cost_per_1k']:.1f} | {champ['cost_per_1k'] if champ else float('nan'):.1f} | {verdict} |"
         )
     emit(f"train_{args.mode}.md", f"### Model {args.mode}\n\n" + "\n".join(rows))
+    (REPORT_DIR / f"train_{args.mode}.json").write_text(json.dumps(results, indent=2))
     if args.mode == "promote":
         (REPORT_DIR / "promoted.txt").write_text(",".join(promoted))
     return 1 if failed else 0
@@ -129,7 +141,7 @@ def cmd_train(args) -> int:
 def cmd_drift(args) -> int:
     cfg = load_config()
     seed = cfg.get("random_seed", 42)
-    lines, retrain = ["### Drift & retraining check", ""], False
+    lines, retrain, summary = ["### Drift & retraining check", ""], False, []
     for key, dcfg in select_domains(cfg, args.domain).items():
         splits = prepare_splits(dcfg, seed)
         ref = splits["train"]["X"]
@@ -153,9 +165,129 @@ def cmd_drift(args) -> int:
         ]
         REPORT_DIR.mkdir(exist_ok=True)
         report.to_csv(REPORT_DIR / f"drift_{key}.csv", index=False)
+        summary.append(
+            {
+                "domain": key,
+                "n_features": len(report),
+                "n_drifted": len(decision["drifted_features"]),
+                "n_moderate": int((report["status"] == "moderate").sum()),
+                "new_labels": decision["new_labels"],
+                "labels_needed": decision["labels_needed"],
+                "retrain": bool(decision["retrain"]),
+                "top": [
+                    {"feature": r.feature, "psi": float(r.psi), "status": str(r.status)}
+                    for r in report.head(8).itertuples()
+                ],
+            }
+        )
     emit("drift.md", "\n".join(lines))
+    (REPORT_DIR / "drift.json").write_text(json.dumps(summary, indent=2))
     (REPORT_DIR / "retrain_needed.txt").write_text(str(retrain).lower())
     return 0
+
+
+DASHBOARD_CSS = """
+:root{--ok:#1a7f4b;--warn:#b7791f;--bad:#c0392b;--ink:#1f2937;--mute:#6b7280;--line:#e5e7eb;--bg:#f6f7f9}
+*{box-sizing:border-box}body{margin:0;font:15px/1.5 system-ui,sans-serif;color:var(--ink);background:var(--bg)}
+header{background:#111827;color:#fff;padding:1.4rem 1rem}header>div,main{max-width:64rem;margin:0 auto;padding:0 1rem}
+h1{margin:0;font-size:1.5rem}header p{margin:.2rem 0 0;color:#9ca3af;font-size:.85rem}
+.banner{display:inline-block;margin-top:.8rem;padding:.25rem .8rem;border-radius:99px;font-weight:600;font-size:.85rem}
+.ok{background:#d1fae5;color:var(--ok)}.warn{background:#fef3c7;color:var(--warn)}.bad{background:#fee2e2;color:var(--bad)}
+h2{margin:2rem 0 .8rem;font-size:1.1rem}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(20rem,1fr));gap:1rem}
+.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:1rem 1.2rem}
+.card h3{margin:0 0 .2rem;font-size:1rem}.sub{color:var(--mute);font-size:.8rem;margin-bottom:.8rem}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:.5rem}.kpi b{display:block;font-size:1.25rem}.kpi span{color:var(--mute);font-size:.75rem}
+table{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+th,td{padding:.5rem .7rem;text-align:left;border-bottom:1px solid var(--line);font-size:.9rem}th{background:#f9fafb;color:var(--mute);font-weight:600}
+.pill{padding:.1rem .6rem;border-radius:99px;font-size:.78rem;font-weight:600}.bar{height:8px;border-radius:4px;background:#e5e7eb;min-width:6rem}
+.bar i{display:block;height:100%;border-radius:4px}code{font-size:.8rem;color:var(--mute)}footer{color:var(--mute);font-size:.8rem;margin:2rem 0}
+"""
+
+
+def build_dashboard(cfg: Dict[str, Any], generated: str) -> str:
+    """Self-contained HTML page (no external assets) with champion cards, regression check and drift bars."""
+    from html import escape as e
+
+    def load(name):
+        path = REPORT_DIR / name
+        return json.loads(path.read_text()) if path.exists() else None
+
+    train, drift = load("train_check.json"), load("drift.json")
+    regressed = bool(train) and any(not r["ok"] for r in train)
+    drifted = bool(drift) and any(d["retrain"] for d in drift)
+    if regressed:
+        state = ("bad", "Regression detected")
+    elif drifted:
+        state = ("warn", "Retraining recommended")
+    elif train is None and drift is None:
+        state = ("warn", "No checks run yet")
+    else:
+        state = ("ok", "All checks passing")
+
+    cards = ""
+    for key, dcfg in cfg["domains"].items():
+        m = champion_meta(dcfg)
+        t = m["test_metrics"]
+        kpis = "".join(
+            f'<div class="kpi"><b>{v}</b><span>{k}</span></div>'
+            for k, v in [
+                ("PR-AUC", f"{t['pr_auc']:.3f}"),
+                ("recall", f"{t['recall']:.3f}"),
+                ("FPR", f"{t['fpr']:.3f}"),
+                ("cost / 1k", f"{t['cost_per_1k']:.0f}"),
+            ]
+        )
+        cards += (
+            f'<div class="card"><h3>{e(dcfg["title"])}</h3>'
+            f'<div class="sub">{e(m["model"])} &middot; threshold {m["threshold"]:.2f} &middot; '
+            f'<code>{e(m["model_sha256"][:12])}</code></div><div class="kpis">{kpis}</div></div>'
+        )
+
+    check = ""
+    for r in train or []:
+        cls = "ok" if r["ok"] else "bad"
+        champ = r["champion_cost_per_1k"]
+        check += (
+            f"<tr><td>{e(r['domain'])}</td><td>{r['metrics']['pr_auc']:.4f}</td><td>{r['metrics']['recall']:.4f}</td>"
+            f"<td>{r['metrics']['cost_per_1k']:.1f}</td><td>{'-' if champ is None else f'{champ:.1f}'}</td>"
+            f'<td><span class="pill {cls}">{e(r["verdict"])}</span></td></tr>'
+        )
+    check_html = (
+        "<table><tr><th>Domain</th><th>PR-AUC</th><th>Recall</th><th>Cost/1k</th><th>Champion cost/1k</th>"
+        f"<th>Verdict</th></tr>{check}</table>"
+        if check
+        else "<p>Not run.</p>"
+    )
+
+    color = {"stable": "#1a7f4b", "moderate": "#b7791f", "drift": "#c0392b"}
+    drift_html = ""
+    for d in drift or []:
+        rows = "".join(
+            f"<tr><td>{e(x['feature'])}</td><td>{x['psi']:.4f}</td>"
+            f'<td><div class="bar"><i style="width:{min(x["psi"] / 0.5, 1) * 100:.0f}%;background:{color.get(x["status"], "#999")}">'
+            f"</i></div></td></tr>"
+            for x in d["top"]
+        )
+        pill = "bad" if d["retrain"] else "ok"
+        drift_html += (
+            f'<div class="card"><h3>{e(d["domain"])}</h3><div class="sub">'
+            f'<span class="pill {pill}">{"retrain recommended" if d["retrain"] else "no action"}</span> '
+            f"{d['n_drifted']} drifted / {d['n_moderate']} moderate of {d['n_features']} features &middot; "
+            f"{d['new_labels']}/{d['labels_needed']} feedback labels</div>"
+            f"<table><tr><th>Top features</th><th>PSI</th><th>(0 &ndash; 0.5)</th></tr>{rows}</table></div>"
+        )
+
+    return (
+        "<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>"
+        f"<title>Model Monitoring Dashboard</title><style>{DASHBOARD_CSS}</style>"
+        f"<header><div><h1>Model Monitoring Dashboard</h1><p>adblock-premium-plus &middot; generated {e(generated)}</p>"
+        f'<span class="banner {state[0]}">{state[1]}</span></div></header><main>'
+        f"<h2>Champion models</h2><div class=grid>{cards}</div>"
+        f"<h2>Regression check (fresh retrain vs. champion)</h2>{check_html}"
+        f"<h2>Data drift &amp; retraining trigger</h2><div class=grid>{drift_html or '<p>Not run.</p>'}</div>"
+        "<footer>PSI &lt; 0.1 stable, 0.1&ndash;0.25 moderate, &gt; 0.25 drift. Drift is measured against the held-out "
+        "split until production data is available. History is not kept: each run replaces this page.</footer></main></html>"
+    )
 
 
 def cmd_status(args) -> int:
@@ -182,7 +314,7 @@ def cmd_status(args) -> int:
     now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     text = "\n\n".join(
         [
-            "# Model status",
+            "# Model Monitoring Dashboard",
             f"_Generated {now}_",
             "## Champion models (committed, test split)",
             "\n".join(rows),
@@ -194,6 +326,7 @@ def cmd_status(args) -> int:
     )
     REPORT_DIR.mkdir(exist_ok=True)
     (REPORT_DIR / "status.md").write_text(text + "\n")
+    (REPORT_DIR / "index.html").write_text(build_dashboard(cfg, now))
     print(text)
     return 0
 
