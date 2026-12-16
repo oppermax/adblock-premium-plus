@@ -1,4 +1,4 @@
-"""Phase 5 - Intelligence production: turn model scores into intelligible products people/tools can act on.
+"""Phase 5 - Intelligence production: turn model scores into products people and tools can act on.
 
 Domain 1 (trackers)   -> blocklist (uBlock / hosts format) + STIX indicators + short report
 Domain 2 (PDF malware) -> SOC alerts (JSON) with reasons, severity and ATT&CK mapping + STIX bundle
@@ -20,10 +20,10 @@ INTEL_DIR = PROJECT_ROOT / "outputs" / "intel"
 
 
 def now_iso() -> str:
-    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")  # "Z" = UTC, format STIX expects
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")  # "Z" = UTC, the format STIX expects
 
 
-# shared: model + scoring
+# ---------------------------------------------------------------- shared: model + scoring
 
 
 def load_model(domain_id: str):
@@ -50,7 +50,7 @@ def severity(p: float, threshold: float) -> Optional[str]:
         return "high"
     if p >= 0.5:
         return "medium"
-    return "low"  # above alert threshold, but model is unsure
+    return "low"  # above the alert threshold, but the model is unsure
 
 
 def confidence_label(p: float) -> str:
@@ -63,20 +63,42 @@ def confidence_label(p: float) -> str:
 
 
 class Explainer:
-    """Top reasons behind one prediction, using SHAP on the selected tree model."""
+    """Top reasons behind one prediction, using SHAP.
 
-    def __init__(self, model):
+    Works with any model Phase 4 may select:
+    - tree models (random forest, gradient boosting) -> TreeExplainer (fast, exact)
+    - linear models (logistic regression)            -> LinearExplainer
+    - anything else (MLP, KNN, SVM...)                -> generic PermutationExplainer (slower)
+    `background` = some training rows (raw features), needed for linear and generic explainers."""
+
+    def __init__(self, model, background: Optional[pd.DataFrame] = None):
         import shap
 
         self.prep = model.named_steps["prep"]
         self.clf = model.named_steps["clf"]
-        self.shap = shap.TreeExplainer(self.clf)
+        bg = None
+        if background is not None:
+            bg = self.prep.transform(background.sample(min(200, len(background)), random_state=42))
+        if hasattr(self.clf, "coef_") and bg is not None:
+            self.kind, self.shap = "linear", shap.LinearExplainer(self.clf, bg)
+            return
+        try:
+            self.kind, self.shap = "tree", shap.TreeExplainer(self.clf)
+        except Exception:
+            if bg is None:
+                raise ValueError(f"{type(self.clf).__name__} is not a tree model: pass background=<training X>")
+            self.kind = "generic"
+            self.shap = shap.Explainer(lambda a: self.clf.predict_proba(a)[:, 1], bg)
+
+    def _values(self, xp: pd.DataFrame) -> np.ndarray:
+        if self.kind == "generic":
+            return np.asarray(self.shap(xp).values).reshape(-1)
+        sv = np.asarray(self.shap.shap_values(xp))
+        return sv[0, :, 1] if sv.ndim == 3 else sv.reshape(-1)[: xp.shape[1]]
 
     def top_reasons(self, row: pd.DataFrame, k: int = 3) -> List[Dict[str, Any]]:
         xp = self.prep.transform(row)  # exactly the preprocessing used in training
-        sv = self.shap.shap_values(xp)
-        sv = np.asarray(sv)
-        sv = sv[0, :, 1] if sv.ndim == 3 else sv.reshape(-1)[: xp.shape[1]]
+        sv = self._values(xp)
         order = np.argsort(-sv)[:k]  # features that pushed hardest towards "threat"
         reasons = []
         for i in order:
@@ -94,7 +116,7 @@ class Explainer:
         return reasons
 
 
-#  product cards (required by project)
+# ---------------------------------------------------------------- product cards (required by the brief)
 
 PRODUCT_CARDS = {
     "domain2_pdf_malware": {
@@ -127,7 +149,7 @@ PRODUCT_CARDS = {
 }
 
 
-#  Domain 2: PDF malware
+# ---------------------------------------------------------------- Domain 2: PDF malware
 
 ATTACK = {
     "T1566.001": "Phishing: Spearphishing Attachment",
@@ -176,7 +198,7 @@ def build_pdf_alerts(
                 "alert_id": f"PDF-{len(alerts) + 1:05d}",
                 "created": now_iso(),
                 "domain": meta["domain_id"],
-                # FileName in the dataset is the file's SHA-256 = the IOC (11 names end in ".json": strip)
+                # FileName in the dataset is the file's SHA-256 = the IOC (11 names end in ".json": strip it)
                 "sha256": str(ids[i]).lower().removesuffix(".json"),
                 "score": round(p, 4),
                 "severity": severity(p, meta["threshold"]),
@@ -223,7 +245,7 @@ def pdf_stix_bundle(alerts: List[Dict[str, Any]]):
     return stix2.Bundle(objects=objects, allow_custom=False)
 
 
-# Domain 1: trackers
+# ---------------------------------------------------------------- Domain 1: trackers
 
 
 def build_tracker_decisions(ids: Iterable[str], proba: np.ndarray, meta: Dict[str, Any]) -> pd.DataFrame:
@@ -299,7 +321,7 @@ def tracker_report(decisions: pd.DataFrame, meta: Dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
-# writing
+# ---------------------------------------------------------------- writing
 
 
 def write_jsonl(records: List[Dict[str, Any]], path: Path) -> None:

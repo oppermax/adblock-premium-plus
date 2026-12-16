@@ -69,8 +69,12 @@ def load_feedback(domain_id: Optional[str] = None, path: Path = FEEDBACK_PATH) -
 
 
 def allowlist(fb: pd.DataFrame) -> List[str]:
-    """Items an analyst/user marked as benign. For trackers: domains that broke a website."""
-    return fb.loc[fb["verdict"] == 0, "item_id"].astype(str).tolist()
+    """Domains reported as breaking a website: never blocked again.
+    (A 'correctly allowed' audit verdict is benign, but is not reason to allowlist forever.)"""
+    benign = fb["verdict"] == 0
+    if "source" in fb.columns:
+        benign &= fb["source"] == "user_report"
+    return fb.loc[benign, "item_id"].astype(str).tolist()
 
 
 def retune_threshold(
@@ -79,17 +83,26 @@ def retune_threshold(
     """Re-run the Phase 4 cost-based threshold search on the analyst-labelled items.
 
     Analysts only see alerts, which can only tell us about false alarms. That is why the
-    feedback also contains a small random AUDIT of non-alerted items: it reveals missed threats."""
+    feedback also contains a small random AUDIT of non-alerted items (reveals missed threats)"""
     from .modeling import best_threshold  # same function as Phase 4 = shared code
 
     n = len(fb)
-    if n < min_items or fb["verdict"].nunique() < 2:
+    n_threat = int((fb["verdict"] == 1).sum())
+    n_benign = n - n_threat
+    missing = []
+    if n < min_items:
+        missing.append(f"{min_items - n} more verdicts")
+    if n_threat == 0:
+        missing.append("at least one 'threat' verdict")
+    if n_benign == 0:
+        missing.append("at least one 'benign / false alarm' verdict")
+    if missing:
         return {
             "old": current,
             "new": current,
             "n_feedback": n,
             "changed": False,
-            "reason": f"not enough feedback yet ({n} items, need {min_items} with both verdicts)",
+            "reason": f"not enough feedback ({n_threat} threat, {n_benign} benign): needs " + " and ".join(missing),
         }
     new = best_threshold(fb["verdict"].astype(int).values, fb["score"].values, cost_fp, cost_fn)
     return {
@@ -167,7 +180,7 @@ def simulate_feedback(
     audit_rate: float = 0.10,
     seed: int = 42,
 ) -> pd.DataFrame:
-    """Simulate analyst feedback using known dataset labels.
+    """Demo only: Simulate analyst feedback using known dataset labels.
 
     Reviews all triggered alerts and randomly audits a proportion
     of non-alerts. True labels are used as simulated verdicts.
