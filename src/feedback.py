@@ -19,7 +19,6 @@ COLUMNS = ["time", "domain_id", "item_id", "score", "verdict", "source"]
 def record_feedback(
     domain_id: str, item_id: str, score: float, verdict: int, source: str = "analyst", path: Path = FEEDBACK_PATH
 ) -> None:
-
     """Append an analyst verdict to the feedback CSV file.
 
     Creates the file if needed and records the model score,
@@ -181,8 +180,6 @@ def simulate_feedback(
     audit_rate: float = 0.10,
     seed: int = 42,
 ) -> pd.DataFrame:
-
-
     """Demo only: Simulate analyst feedback using known dataset labels.
 
     Reviews all triggered alerts and randomly audits a proportion

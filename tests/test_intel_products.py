@@ -74,4 +74,3 @@ def test_explainer_works_for_tree_and_linear_models():
         model = Pipeline([("prep", StandardScaler().set_output(transform="pandas")), ("clf", clf)]).fit(X, y)
         reasons = Explainer(model, background=X).top_reasons(X.iloc[[0]], k=2)
         assert len(reasons) == 2 and {"feature", "shap_push"} <= set(reasons[0])
-
