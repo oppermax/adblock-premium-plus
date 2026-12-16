@@ -19,3 +19,4 @@ mlruns/
 notebooks/scratch.ipynb
 
 outputs/intel/feedback.csv
+reports/
