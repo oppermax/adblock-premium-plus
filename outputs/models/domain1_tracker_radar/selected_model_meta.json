@@ -314,6 +314,6 @@
     "cost_per_1k": 187.9699248120301
   },
   "train_data_sha256": "a62beb13b3cb5c7dae552c11a16ffcfcf7dcf6836afc5d6e2db1d82e3260c230",
-  "model_sha256": "45b8c24a1775adb4ec66ff9a0943df3614e9a81c0e46e71f34d683bec096530e",
-  "mlflow_run_id": "121a9df70362473da3dbd459e8871cf7"
+  "model_sha256": "31f678197194dd7f06bcf0203b7150fca91c5ccfba57b7360877f9d55b8b5a70",
+  "mlflow_run_id": "4098a2748cb64da78bf2e045858a74d0"
 }
