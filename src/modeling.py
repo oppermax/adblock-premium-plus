@@ -275,6 +275,11 @@ class ModelTrainer:
         'per item in a batch' = scoring the whole test set at once (a gateway scanning a queue).
         """
         X = splits["test"]["X"]
+        if len(X) == 0:
+            raise ValueError("latency_table requires a nonempty test split")
+        if n_single <= 0:
+            raise ValueError("n_single must be positive")
+        n_single = min(n_single, len(X))
         rows = {}
         for name, r in self.results.items():
             model = r["model"]
