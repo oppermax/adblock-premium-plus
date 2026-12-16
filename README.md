@@ -167,7 +167,32 @@ Tool settings live in `pyproject.toml` (notebooks are excluded from linting).
 | --- | --- |
 | `lint` | `ruff check .` and `ruff format --check src tests` |
 | `test` | `pytest` on Python 3.10 and 3.12 (one job per version) |
+| `model-gate` | retrains both domains (seeded, ~1 min) and fails if PR-AUC, recall or cost/1k regress against the committed champion (`outputs/models/*/selected_model_meta.json`) |
 | `notebooks` | validates that the `.ipynb` files are well-formed (does not execute them) |
+
+### Model lifecycle (maintain, repair, monitor)
+
+Logic lives in `scripts/ml_lifecycle.py`; thresholds are constants at the top of that file.
+
+| Workflow | Trigger | What it does |
+| --- | --- | --- |
+| `ci.yml` -> `model-gate` | push / PR | **Maintain/repair:** blocks changes that make the model worse |
+| `monitor.yml` | daily, on model changes, manual | **Monitor:** re-evaluates the champion on a fresh retrain, computes PSI drift per feature (`src/feedback.py`) and the feedback-label count, and publishes everything as a status page (`status.md`) on GitHub Pages. If a retrain is needed it opens a `model-drift` issue |
+
+Live status page: https://oppermax.github.io/adblock-premium-plus/ (one-time: Settings -> Pages -> Source: *GitHub Actions*). Without production data, drift compares against the held-out split; pass `--current <parquet>` (or the `current_data` dispatch input) to check fresh data. Retraining is manual for now (`notebooks/04_modeling_and_evaluation.ipynb`); promote by committing the new `outputs/models/` files, which the model gate then uses as the baseline.
+
+### Deployment
+
+The selected models are served by a FastAPI app (`serve/app.py`) packaged by the `Dockerfile` (runtime deps only: `requirements-serve.txt`).
+
+```bash
+docker build -t abpp . && docker run -p 7860:7860 abpp      # or: uvicorn serve.app:app --port 7860
+curl -X POST localhost:7860/predict/pdf -H 'content-type: application/json' -d '{"instances":[{"PdfSize": 100}]}'
+```
+
+Endpoints: `GET /health`, `GET /models/{tracker|pdf}`, `POST /predict/{tracker|pdf}` (interactive docs at `/docs`). Missing features are imputed, the Phase 4 threshold is applied server-side, and the model's SHA-256 is verified at startup.
+
+This is a proof of concept: the container runs locally, it is not hosted anywhere. The `container` job in `ci.yml` builds the image and calls `/health` and `/predict/pdf` on every PR.
 
 ### Dependency handling
 
