@@ -231,9 +231,9 @@ def build_dashboard(cfg: Dict[str, Any], generated: str) -> str:
         kpis = "".join(
             f'<div class="kpi"><b>{v}</b><span>{k}</span></div>'
             for k, v in [
-                ("PR-AUC", f"{t['pr_auc']:.3f}"),
-                ("recall", f"{t['recall']:.3f}"),
-                ("FPR", f"{t['fpr']:.3f}"),
+                ("PR-AUC", f"{t['pr_auc']:.4f}"),
+                ("recall", f"{t['recall']:.4f}"),
+                ("FPR", f"{t['fpr']:.4f}"),
                 ("cost / 1k", f"{t['cost_per_1k']:.0f}"),
             ]
         )
