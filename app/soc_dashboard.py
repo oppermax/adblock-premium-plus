@@ -107,12 +107,40 @@ with tab_trk:
     view = blocked if not query else blocked[blocked["domain"].str.contains(query, case=False, regex=False)]
     st.dataframe(view.head(200), width="stretch", hide_index=True)
 
-    st.subheader("Report a broken website")
-    dom = st.selectbox("Blocked domain that breaks a site", [""] + blocked["domain"].head(500).tolist())
-    if dom and st.button("Move to allowlist"):
-        s = float(decisions.loc[decisions["domain"] == dom, "score"].iloc[0])
-        record_feedback(TRK_ID, dom, s, 0, source="user_report")
-        st.success(f"{dom} will be skipped in the next blocklist (re-run notebook 05 to regenerate it).")
+    def score_of(domain):
+        return float(decisions.loc[decisions["domain"] == domain, "score"].iloc[0])
+
+    reviewed = set(load_feedback(TRK_ID)["item_id"].astype(str))
+    left, right = st.columns(2)
+
+    # Review a blocked domain: both answers are possible (needed to re-tune the threshold)
+    with left:
+        st.subheader("Review a blocked domain")
+        to_review = blocked[~blocked["domain"].isin(reviewed)]["domain"].head(500).tolist()
+        dom = st.selectbox("Blocked domain", [""] + to_review, key="review_blocked")
+        b1, b2 = st.columns(2)
+        if dom and b1.button("✅ Confirmed tracker", key="trk_tp"):
+            record_feedback(TRK_ID, dom, score_of(dom), 1, source="analyst_review")
+            st.rerun()
+        if dom and b2.button("❌ Breaks a site → allowlist", key="trk_fp"):
+            record_feedback(TRK_ID, dom, score_of(dom), 0, source="user_report")
+            st.rerun()
+        st.caption("Allowlisted domains are skipped in the next blocklist (re-run notebook 05 to regenerate it).")
+
+    # Audit a domain that was NOT blocked: the only way to discover trackers the model missed
+    with right:
+        st.subheader("Audit a non-blocked domain")
+        not_blocked = decisions[~decisions["block"] & ~decisions["domain"].isin(reviewed)]
+        dom2 = st.selectbox(
+            "Domain the model let through", [""] + not_blocked["domain"].head(500).tolist(), key="audit"
+        )
+        b3, b4 = st.columns(2)
+        if dom2 and b3.button("🚨 Missed tracker", key="trk_fn"):
+            record_feedback(TRK_ID, dom2, score_of(dom2), 1, source="random_audit")
+            st.rerun()
+        if dom2 and b4.button("✅ Correctly allowed", key="trk_tn"):
+            record_feedback(TRK_ID, dom2, score_of(dom2), 0, source="random_audit")
+            st.rerun()
 
     bl = INTEL_DIR / "tracker_blocklist.txt"
     if bl.exists():
