@@ -1,0 +1,7 @@
+*
+!requirements-serve.txt
+!src/__init__.py
+!src/feature_engineering.py
+!src/intel_products.py
+!serve
+!outputs/models
