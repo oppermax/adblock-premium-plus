@@ -3,6 +3,8 @@
 import hashlib
 import json
 import os
+import pickle
+import time
 from pathlib import Path
 from typing import Any, Dict, List
 
@@ -265,6 +267,31 @@ class ModelTrainer:
                 "selected": name == getattr(self, "best_name", None),
             }
         return pd.DataFrame(rows).T.sort_values("val_cost_per_1k")
+
+    def latency_table(self, splits, n_single: int = 100) -> pd.DataFrame:
+        """Scoring speed and in-memory size of every trained model, on the same test data.
+
+        'one item' = scoring requests one by one (a browser asking about one domain);
+        'per item in a batch' = scoring the whole test set at once (a gateway scanning a queue).
+        """
+        X = splits["test"]["X"]
+        rows = {}
+        for name, r in self.results.items():
+            model = r["model"]
+            model.predict_proba(X.iloc[[0]])  # warm-up call, not timed
+            t0 = time.perf_counter()
+            model.predict_proba(X)
+            batch_ms = (time.perf_counter() - t0) / len(X) * 1000
+            t0 = time.perf_counter()
+            for i in range(n_single):
+                model.predict_proba(X.iloc[[i]])
+            single_ms = (time.perf_counter() - t0) / n_single * 1000
+            rows[name] = {
+                "one item (ms)": single_ms,
+                "per item in a batch (ms)": batch_ms,
+                "model size (KB)": len(pickle.dumps(model)) / 1024,  # KNN stores the whole training set
+            }
+        return pd.DataFrame(rows).T.sort_values("one item (ms)").round(3)
 
         # ---------- plots ----------
 
