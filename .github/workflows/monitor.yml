@@ -32,19 +32,16 @@ jobs:
           python-version: "3.12"
           cache: pip
           cache-dependency-path: requirements*.txt
-      - run: pip install -r requirements-dev.txt markdown
+      - run: pip install -r requirements-dev.txt
       - name: Re-evaluate against the champion (report only, never fails the page)
         run: python scripts/ml_lifecycle.py train --mode check || true
       - name: PSI drift + feedback-based retrain check
         run: python scripts/ml_lifecycle.py drift ${{ inputs.current_data && format('--current {0}', inputs.current_data) || '' }}
-      - name: Build status page
+      - name: Build monitoring dashboard
         run: |
           python scripts/ml_lifecycle.py status
           mkdir site
-          python -m markdown -x tables -x fenced_code reports/status.md > site/body.html
-          printf '<!doctype html><meta charset=utf-8><title>Model status</title><style>body{font:16px system-ui;max-width:60rem;margin:2rem auto;padding:0 1rem}table{border-collapse:collapse}td,th{border:1px solid #ccc;padding:.3rem .6rem}pre{background:#f5f5f5;padding:.6rem;overflow:auto}</style>' > site/index.html
-          cat site/body.html >> site/index.html && rm site/body.html
-          cp reports/status.md site/status.md
+          cp reports/index.html reports/status.md site/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site

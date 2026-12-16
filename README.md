@@ -1,25 +1,107 @@
 
 # adblock-premium-plus
 
-~~The broad idea: Classify network data of ads and trackers using machine learning with the potential result of a plugin that can be run in a browser.~~
+One reusable cyber-intelligence pipeline applied to two domains:
 
-Updated idea: Develop a simple tool that 
+1. **Ad / tracker detection** - classify a URL (Tracker Radar features) as *ad/tracker* or *not*, to feed a browser blocking decision.
+2. **PDF malware detection** - classify a PDF (CIC-Evasive-PDFMal2022 static features) as *malicious* or *benign* and raise an alert.
 
-1) Classifies a given url into **ad** or **not ad** and outputs the decision to the browser to **block ads**.
-2) Decides if a given PDF file is **malware** and produces an **alert**.
+The pipeline goes Requirements -> Collection -> Processing -> Analysis -> Production and Dissemination -> Feedback.
 
-Refer to Plan.pdf to see the proto-pipeline architecture.
+```mermaid
+flowchart TD
+    %% Top title/context
+    Start --> DS2[DS 2]
+    Start --> DS1[DS 1]
 
-  --> Common steps are Dataset input, preprocessing: outliers removal,formatting...
-  
-  --> Finding the best model step: outputs % of accuracy, set of 4-5 models is fine.
-  
-  --> Some processing steps should be separated due to differences in the datasets.
-  
-  --> Final output to be decided, it should have a company purpose and also show charts, graphs...
+    %% Preprocessing stage with shared step
+    subgraph Preprocessing [" "]
+        direction LR
+        Pre1[Preprocessing DS 1] --- Common["Common step<br/>(outlier removal)"]  
+        Pre2[Preprocessing DS 2] --- Common["Common step<br/>(outlier removal)"]
+    end
 
+    DS1 --> Pre1
+    DS2 --> Pre2
 
-The issue: Classic ad blockers use static data to differentiate ads from "normal" traffic. Employing a behavioral approach may improve reliability.
+    %% Model testing stage
+    subgraph ModelTesting ["Model Testing (5 models -> 4)"]
+        direction LR
+        MT1((Model test 1)) --- MT2((Model test 2))
+    end
+
+    Pre1 --> MT1
+    Pre2 --> MT2
+
+    %% Best model selection
+    MT1 -->|best model 1| BM1[/"Trained Model 1"/]
+    MT2 -->|best model 2| BM2[/"Trained Model 2"/]
+
+    %% Inputs
+    InputURL[/input url/] --> BM1
+    InputPDF[/input PDF file/] --> BM2
+
+    %% Combined engine
+    BM1 --> Engine(("Adblock<br/>&<br/>Malware"))
+    BM2 --> Engine
+
+    %% Outputs
+    Engine --> OutURL["Ad or not?<br/>[url]"]
+    Engine --> OutPDF["Malware or not?<br/>[PDF]"]
+
+   %% OutURL --> Browser[Browser]
+   %% OutPDF --> Antivirus[Antivirus]
+
+    %% Phase 5 - intelligence products and delivery
+    OutURL --> Blocklist["Blocklist (uBlock / hosts)<br/>+ STIX indicators + report"]
+    OutPDF --> Alert["SOC alert JSON: severity, SHAP reasons,<br/>MITRE ATT&CK + STIX bundle"]
+    Blocklist --> Browser[Browser extension / DNS]
+    Alert --> SOC[SOC dashboard]
+
+    %% Feedback loop
+    Browser -->|"site broke = false positive"| Feedback[("Feedback<br/>verdicts + drift (PSI)")]
+    SOC -->|"analyst verdict"| Feedback
+    Feedback -->|"allowlist, new threshold"| Engine
+    Feedback -.->|"retrain trigger"| ModelTesting
+
+    %% Styling to match the shaded boxes and layout
+    style BM1 fill:#d3d3d3,stroke:#333,stroke-width:2px
+    style BM2 fill:#d3d3d3,stroke:#333,stroke-width:2px
+    style Common fill:#f9f9f9,stroke:#666,stroke-dasharray: 5 5
+```
+
+The diagram source is also kept in `docs/graph.mermaid`.
+
+Classic ad blockers rely on static filter lists; a behavioural, model-based approach may be more robust against new trackers.
+
+## Repository structure
+
+```
+adblock-premium-plus/
+├── configs/domains.yaml      # per-domain settings (data, preparation, modeling, costs)
+├── data/                     # raw/ (committed parquet), interim/, processed/ (generated)
+├── notebooks/                # 00-06: one notebook per project phase
+├── src/                      # reusable pipeline code shared by both domains
+│   ├── data_processor.py     #   cleaning (Phase 2)
+│   ├── visualizer.py         #   EDA plots and tables (Phase 2)
+│   ├── feature_engineering.py#   splits and transformations (Phase 3)
+│   ├── modeling.py           #   training, thresholds, MLflow, SHAP (Phase 4)
+│   ├── intel_products.py     #   alerts, ATT&CK, STIX 2.1, blocklist (Phase 5)
+│   └── feedback.py           #   verdicts, retuning, PSI drift, retrain trigger (Phase 5)
+├── outputs/                  # figures/, models/ (selected models), intel/ (products)
+├── app/soc_dashboard.py      # Streamlit SOC dashboard (demo)
+├── serve/app.py              # FastAPI prediction service
+├── scripts/                  # ml_lifecycle.py (gate, drift, dashboard), thresholds.py
+├── tests/                    # pytest suite
+├── .github/workflows/        # CI, model gate, monitoring dashboard
+├── Dockerfile                # container for the prediction service
+├── report/                   # written report (LaTeX, Overleaf project)
+└── docs/graph.mermaid        # pipeline diagram (also embedded above)
+```
+
+## Report
+
+The written report lives in `report/` (`main.tex`, `references.bib`, `figures/`) and is a copy of the Overleaf project. It covers requirements, data, preparation, modeling, intelligence products, the cross-domain comparison, reproducibility, and engineering/deployment. Build it with `latexmk -pdf main.tex` inside `report/`, or edit it in Overleaf and sync the changes back here. Not to be confused with `reports/`, the git-ignored output folder of `scripts/ml_lifecycle.py`.
 
 ## Project phases and requirements
 
@@ -112,13 +194,11 @@ The columns are ordered as classes 0 (benign), 1 (threat). The sklearn flavor's 
 - Make the work reproducible by setting random seeds and documenting library versions.
 - Present the results for both domains; criteria covered for only one domain receive limited credit.
 
-Datasets we are using:
+**Status: done** - written report in `report/`, tests and CI described below, seeds fixed (42) and library versions listed in the report and `requirements*.txt`. Presentation slides are delivered separately.
 
-~~https://zenodo.org/records/10673857~~
+## Datasets
 
-https://huggingface.co/datasets/olafuraron/tracker-radar-ml/blob/main/README.md
-
-## Dataset1
+### Dataset 1
 
 - **Name:** Tracker Radar ML
 - **Author:** olafuraron (based on DuckDuckGo Tracker Radar)
@@ -127,7 +207,7 @@ https://huggingface.co/datasets/olafuraron/tracker-radar-ml/blob/main/README.md
 - **Local path:** `data/raw/dataset_us_train.parquet`
 - **Modifications:** None.
 
-## Dataset2
+### Dataset 2
 
 - **Name:** CIC-Evasive-PDFMal2022
 - **Author:** Canadian Institute for Cybersecurity (CIC), University of New Brunswick
@@ -177,9 +257,9 @@ Logic lives in `scripts/ml_lifecycle.py`; thresholds are constants at the top of
 | Workflow | Trigger | What it does |
 | --- | --- | --- |
 | `ci.yml` -> `model-gate` | push / PR | **Maintain/repair:** blocks changes that make the model worse |
-| `monitor.yml` | daily, on model changes, manual | **Monitor:** re-evaluates the champion on a fresh retrain, computes PSI drift per feature (`src/feedback.py`) and the feedback-label count, and publishes everything as a status page (`status.md`) on GitHub Pages. If a retrain is needed it opens a `model-drift` issue |
+| `monitor.yml` | daily, on model changes, manual | **Monitor:** re-evaluates the champion on a fresh retrain, computes PSI drift per feature (`src/feedback.py`) and the feedback-label count, and publishes everything as a monitoring dashboard (`index.html` + `status.md`) on GitHub Pages. If a retrain is needed it opens a `model-drift` issue |
 
-Live status page: https://oppermax.github.io/adblock-premium-plus/ (one-time: Settings -> Pages -> Source: *GitHub Actions*). Without production data, drift compares against the held-out split; pass `--current <parquet>` (or the `current_data` dispatch input) to check fresh data. Retraining is manual for now (`notebooks/04_modeling_and_evaluation.ipynb`); promote by committing the new `outputs/models/` files, which the model gate then uses as the baseline.
+Live monitoring dashboard: https://oppermax.github.io/adblock-premium-plus/ (one-time: Settings -> Pages -> Source: *GitHub Actions*). Without production data, drift compares against the held-out split; pass `--current <parquet>` (or the `current_data` dispatch input) to check fresh data. Retraining is manual for now (`notebooks/04_modeling_and_evaluation.ipynb`); promote by committing the new `outputs/models/` files, which the model gate then uses as the baseline.
 
 ### Deployment
 
