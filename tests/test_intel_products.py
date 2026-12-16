@@ -47,6 +47,17 @@ def test_feedback_helpers():
     r = retune_threshold(fb, cost_fp=1, cost_fn=1, current=0.5, min_items=30)
     assert r["changed"] is False and r["new"] == 0.5  # too little feedback: keep the threshold
 
+    # only one kind of verdict (e.g. only "site broke" reports): cannot re-tune, and the message says why
+    only_benign = pd.DataFrame({"item_id": list("abcdefghij"), "score": [0.9] * 10, "verdict": [0] * 10})
+    r = retune_threshold(only_benign, cost_fp=5, cost_fn=1, current=0.86, min_items=10)
+    assert r["new"] == 0.86 and "'threat' verdict" in r["reason"]
+
+    # a "correctly allowed" audit verdict must not allowlist the domain forever
+    fb2 = pd.DataFrame(
+        {"item_id": ["x", "y"], "score": [0.9, 0.2], "verdict": [0, 0], "source": ["user_report", "random_audit"]}
+    )
+    assert allowlist(fb2) == ["x"]
+
 
 def test_explainer_works_for_tree_and_linear_models():
     from sklearn.ensemble import RandomForestClassifier
@@ -63,3 +74,4 @@ def test_explainer_works_for_tree_and_linear_models():
         model = Pipeline([("prep", StandardScaler().set_output(transform="pandas")), ("clf", clf)]).fit(X, y)
         reasons = Explainer(model, background=X).top_reasons(X.iloc[[0]], k=2)
         assert len(reasons) == 2 and {"feature", "shap_push"} <= set(reasons[0])
+
