@@ -272,3 +272,12 @@ This is a proof of concept: the container runs locally, it is not hosted anywher
 - `requirements.txt` holds runtime dependencies and `requirements-dev.txt` adds the dev tools. Both use bounded ranges (for example `ruff>=0.17,<0.18`) so a new major release cannot break CI unannounced.
 - A lower bound should be a version that is actually known to work, and it must be installable on every Python version in the CI matrix.
 - Dependabot (`.github/dependabot.yml`) checks pip and GitHub Actions monthly and groups all updates of each ecosystem into a single PR. It only opens a PR when a release no longer fits the range. Merge it only if CI is green on all Python versions.
+
+## License and attribution
+
+The source code in this repository is released under the [MIT License](LICENSE). The datasets are **not** covered by it and keep their original terms:
+
+- **Tracker Radar ML** (olafuraron, derived from DuckDuckGo Tracker Radar): [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). Non-commercial use only, attribution required, derivatives must be shared under the same license. This applies to `data/raw/dataset_us_train.parquet` and to anything derived from it (processed splits, trained models, figures).
+- **CIC-Evasive-PDFMal2022** (Canadian Institute for Cybersecurity, University of New Brunswick): used for academic purposes under the terms on the [dataset page](https://www.unb.ca/cic/datasets/pdfmal-2022.html); please cite the dataset authors when reusing it.
+
+This is a university project for educational use. Because of the non-commercial data, the trained models should not be used commercially.
