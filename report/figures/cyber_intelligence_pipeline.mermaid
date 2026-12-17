@@ -1,0 +1,52 @@
+flowchart TD
+    %% DATA SOURCES
+    Start[Start]
+    Start --> DS1["Tracker Radar ML<br/>Domain 1"]
+    Start --> DS2["CIC-Evasive-PDFMal2022<br/>Domain 2"]
+
+    %% PHASES 1-3: DATA PREPARATION
+    subgraph Preprocessing ["Phases 1–3: Data Collection, Processing and Preparation"]
+        direction LR
+        Pre1["Cleaning and preprocessing<br/>Domain 1"]
+        Pre2["Cleaning and preprocessing<br/>Domain 2"]
+        Common["Shared architecture:<br/>DataProcessor, feature preparation,<br/>train/val/test split"]
+    end
+    DS1 --> Pre1
+    DS2 --> Pre2
+    Pre1 --- Common
+    Pre2 --- Common
+
+    %% PHASE 4: MODELING
+    subgraph ModelTesting ["Phase 4: Model Training and Evaluation"]
+        direction LR
+        MT1(("Domain 1:<br/>4-model comparison"))
+        MT2(("Domain 2:<br/>4-model comparison"))
+    end
+    Pre1 --> MT1
+    Pre2 --> MT2
+    MT1 -->|selected model + threshold| BM1[/"Trained Model 1<br/>(Trackers)"/]
+    MT2 -->|selected model + threshold| BM2[/"Trained Model 2<br/>(PDF Malware)"/]
+
+    %% PHASE 5: INTELLIGENCE PRODUCTS
+    BM1 --> Engine(("Phase 5:<br/>Intelligence Production"))
+    BM2 --> Engine
+    Engine --> OutURL["Tracker intelligence"]
+    Engine --> OutPDF["PDF malware intelligence"]
+    OutURL --> Blocklist["Blocklist (uBlock / hosts)<br/>+ STIX indicators<br/>+ summary report"]
+    OutPDF --> Alert["SOC alert JSON<br/>severity, SHAP reasons,<br/>MITRE ATT&CK + STIX bundle"]
+    Blocklist --> Browser["Browser extension / DNS filtering"]
+    Alert --> SOC["SOC dashboard"]
+
+    %% FEEDBACK LOOP
+    Browser -->|site broke = false positive| Feedback[("Feedback<br/>verdicts + drift (PSI)")]
+    SOC -->|analyst verdict| Feedback
+    Feedback -->|allowlist update| Blocklist
+    Feedback -->|threshold retuning| BM1
+    Feedback -->|threshold retuning| BM2
+    Feedback -.->|retrain trigger| MT1
+    Feedback -.->|retrain trigger| MT2
+
+    %% STYLES
+    style BM1 fill:#d3d3d3,stroke:#333,stroke-width:2px
+    style BM2 fill:#d3d3d3,stroke:#333,stroke-width:2px
+    style Common fill:#f9f9f9,stroke:#666,stroke-dasharray: 5 5
