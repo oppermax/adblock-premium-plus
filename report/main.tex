@@ -1,0 +1,658 @@
+
+\documentclass[11pt,a4paper]{article}
+
+% --------------------------------------------------
+% Packages
+% --------------------------------------------------
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[english]{babel}
+\usepackage{lmodern}
+\usepackage{geometry}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{microtype}
+\usepackage{hyperref}
+\usepackage{setspace}
+\usepackage{needspace}
+
+% --------------------------------------------------
+% Page layout
+% --------------------------------------------------
+\geometry{
+    a4paper,
+    left=2.5cm,
+    right=2.5cm,
+    top=2.5cm,
+    bottom=2.5cm
+}
+
+\setstretch{1.15}
+
+\usepackage{parskip}
+\setlength{\parskip}{0.45em}
+\setlength{\parindent}{0pt}
+\emergencystretch=2em
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=black,
+    citecolor=black,
+    urlcolor=blue
+}
+
+% --------------------------------------------------
+% Document information
+% --------------------------------------------------
+\title{
+    \textbf{Cyber Intelligence Project}\\[0.3cm]
+    \large A Reusable End-to-End Pipeline
+    Across Two Cybersecurity Domains
+}
+
+\author{
+    \begin{tabular}{ccc}
+        Victoria García Vega & Anna Leist & Olivia Lorier \\[0.3cm]
+        \multicolumn{3}{c}{Max Opperman \qquad\qquad María Eugenia Suárez Rodríguez}
+    \end{tabular}
+}
+
+\date{December 2026}
+
+% --------------------------------------------------
+% Document
+% --------------------------------------------------
+\begin{document}
+
+\maketitle
+
+\tableofcontents
+\newpage
+
+% ==================================================
+\section{Introduction and Intelligence Requirements}
+% ==================================================
+
+\subsection{Project Overview and Objectives}
+
+Cyber intelligence aims to transform security-related data into
+actionable information that supports threat detection and
+decision-making. This process involves not only analyzing data,
+but also defining intelligence requirements, processing
+information, interpreting results, and communicating findings
+to relevant security stakeholders.
+
+The objective of this project is to design, implement, and
+evaluate a reusable end-to-end cyber intelligence pipeline
+applied to two distinct cybersecurity domains: web advertising
+and tracker detection, and malicious PDF classification.
+Machine Learning (ML) is employed as the analytical component
+to identify potentially malicious or unwanted content based
+on domain-specific features.
+
+The pipeline follows the classical intelligence cycle, covering
+requirements definition, data collection, processing, analysis,
+intelligence production and dissemination, and feedback.
+By applying a common architecture to both domains, the project
+aims to assess its reusability, identify necessary
+domain-specific adaptations, and demonstrate how ML-based
+detection results can be transformed into actionable
+intelligence products.
+
+\subsection{Domain Selection and Intelligence Requirements}
+
+
+Two distinct cybersecurity domains were selected to evaluate
+the adaptability of the proposed pipeline: web tracker detection
+and malicious PDF classification. Their selection allows the
+same intelligence architecture to be assessed against different
+data characteristics, detection objectives, and operational
+requirements.
+
+\noindent\textit{Web Tracker Detection (Tracker Radar ML).}
+Traditional ad-blocking solutions commonly rely on predefined
+filtering lists, which may struggle to identify previously unseen
+or rapidly changing tracking domains. The Tracker Radar ML
+dataset provides behavioral and contextual domain-level features,
+enabling the exploration of machine learning as a complementary
+approach to static blocklists \cite{tracker_radar_ml}.
+
+\noindent\textit{Malicious PDF Detection (CIC-Evasive-PDFMal2022).}
+PDF documents are widely exchanged in corporate environments
+and may be used to distribute malicious content, including
+through phishing campaigns. The CIC-Evasive-PDFMal2022
+dataset contains structural features extracted from benign
+and malicious PDF files, supporting the evaluation of machine
+learning techniques for detecting potentially harmful documents
+without relying exclusively on known signatures \cite{pdfmal2022}.
+
+These domains differ in both their input data and intended
+applications. While the first analyzes behavioral characteristics
+associated with web domains, the second relies on static
+structural features of PDF files. This distinction enables an
+evaluation of which pipeline components can be reused and
+which require domain-specific adaptations.
+
+\begin{table}[!htbp]
+\centering
+\caption{Intelligence requirements for both domains.}
+\label{tab:intelligence_requirements}
+\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{p{2.3cm} p{5.5cm} p{5.5cm}}
+\toprule
+\textbf{Requirement} &
+\textbf{Web Tracker Detection} &
+\textbf{Malicious PDF Detection} \\
+\midrule
+
+Consumer &
+Security engineers and browser-extension developers &
+SOC analysts (L1/L2) and DFIR teams \\
+
+Intelligence question &
+Does this domain exhibit advertising or tracking behavior
+that warrants blocking? &
+Does this PDF exhibit characteristics associated with
+malicious documents? \\
+
+Tactical level &
+Classification of domains to support blocking decisions &
+Classification and triage of suspicious PDF files \\
+
+Operational level &
+Maintenance and refinement of blocking rules &
+Enrichment and prioritization of security alerts \\
+
+\bottomrule
+\end{tabular}
+\end{table}
+
+\Needspace{7\baselineskip}
+% ==================================================
+\section{Cyber Intelligence Pipeline Architecture}
+% ==================================================
+
+The pipeline follows the classical intelligence cycle, from requirements definition to intelligence production and feedback (Figure~\ref{fig:pipeline}). A shared modular Python architecture supports both cybersecurity domains, with centralized YAML configuration specifying domain-dependent parameters.
+
+Reusable components handle data processing, feature preparation, model training, evaluation, and feedback. Domain-specific adaptations address feature engineering, classification costs, and intelligence products: tracker blocklists and structured indicators for web tracking, and SOC alerts and threat intelligence outputs for PDF malware detection.
+
+
+\begin{figure}[p]
+    \centering
+    \includegraphics[
+        width=\linewidth,
+        height=0.82\textheight,
+        keepaspectratio
+    ]{figures/cyber_intelligence_pipeline.png}
+    \caption{Architecture of the cyber intelligence pipeline applied to both cybersecurity domains.}
+    \label{fig:pipeline}
+\end{figure}
+
+% ==================================================
+\section{Data Collection and Processing}
+% ==================================================
+
+\subsection{Data Sources and Characteristics}
+
+The datasets were obtained from public repositories and
+examined in terms of provenance, labeling methodology,
+and potential biases \cite{pdfmal2022,issakhani2022pdf}.
+
+\textit{Tracker Radar ML} is derived from DuckDuckGo's
+Tracker Radar observations of third-party domains on
+popular US websites \cite{tracker_radar_ml}. Tracking
+labels were assigned using Tracker Radar categories
+and EasyPrivacy, while non-tracking labels also relied
+on functional categories and low-activity heuristics.
+Ambiguous domains were excluded, introducing potential
+selection and labeling biases.
+
+\textit{CIC-Evasive-PDFMal2022} was developed using
+malicious PDF samples collected from Contagio and
+VirusTotal, alongside benign documents from Contagio
+\cite{pdfmal2022}. The researchers extracted static
+features, removed duplicates, and applied K-means
+clustering to identify atypical samples for the evasive
+dataset. This selection process may limit its
+representativeness of real-world PDF distributions.
+
+Both datasets were loaded using pandas and processed
+through the shared data processing module. Their
+characteristics before and after cleaning are summarized
+in Table~\ref{tab:datasets}.
+
+\begin{table}[htbp]
+\centering
+\caption{Dataset characteristics before and after cleaning.}
+\label{tab:datasets}
+\small
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{lrr}
+\toprule
+\textbf{Characteristic} &
+\textbf{Tracker Radar ML} &
+\textbf{PDFMal2022} \\
+\midrule
+Original samples & 16,165 & 10,023 \\
+Samples after cleaning & 9,307 & 9,814 \\
+Features after cleaning & 292 & 31 \\
+Highly sparse features ($>99\%$ zeros) & 167 & 0 \\
+Missing values after processing & 0 & 696 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\Needspace{7\baselineskip}
+\subsection{Exploratory Data Analysis and Cleaning}
+
+Exploratory Data Analysis (EDA) was conducted to assess data
+quality, class distributions, descriptive statistics, feature
+sparsity, and correlations. A reusable \texttt{DataProcessor}
+module standardized label encoding, duplicate removal,
+identifier isolation, and numerical cleaning. Domain-specific
+transformations included boolean conversion for Tracker Radar ML
+and structural feature encoding for PDFMal2022. Identifiers
+were preserved separately for subsequent intelligence production,
+while \texttt{label\_source} was excluded from Tracker Radar ML
+to prevent target leakage.
+
+The analysis revealed distinct challenges across domains.
+Tracker Radar ML exhibited substantial feature sparsity, with
+167 features containing over 99\% zeros, alongside strong
+correlations among browser API usage metrics. These findings
+suggest potential redundancy and motivate appropriate feature
+selection or regularization. In contrast, PDFMal2022 showed
+a more compact feature space, with structural differences
+between benign and malicious documents, particularly in
+object and stream counts. Numerical conversion also introduced
+696 missing values, requiring subsequent imputation. 
+As shown in Figure~\ref{fig:eda_comparison},
+Tracker Radar ML exhibits a moderate class imbalance,
+whereas PDFMal2022 presents a more balanced distribution.
+
+These observations informed the preparation strategies
+described in Section~\ref{sec:data_preparation}, highlighting the need for
+domain-specific transformations within a shared
+processing architecture.
+
+\begin{figure}[htbp]
+    \centering
+    \begin{minipage}{0.49\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]
+        {figures/domain1_tracker_radar_class_balance.png}
+    \end{minipage}
+    \hfill
+    \begin{minipage}{0.49\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]
+        {figures/domain2_pdf_malware_class_balance.png}
+    \end{minipage}
+
+    \caption{Class distributions after data cleaning:
+    (a) Tracker Radar ML and (b) PDFMal2022.}
+    \label{fig:eda_comparison}
+\end{figure}
+
+% ==================================================
+\section{Data Preparation and Machine Learning}\label{sec:data_preparation}
+% ==================================================
+
+\subsection{Feature Engineering and Data Preparation}
+
+Both datasets were stratified into training (60\%), validation (20\%), and test (20\%) sets. To prevent data leakage, duplicates were removed before splitting, identifiers and label-related metadata were excluded, and preprocessing was fitted only on training data. Additional checks verified no overlap between subsets.
+
+A shared scikit-learn pipeline applied variance filtering, median imputation with missing-value indicators, correlation-based feature selection ($|\rho_{\mathrm{Spearman}}| > 0.95$), signed logarithmic transformation, and scaling when required.
+
+Domain-specific features captured fingerprinting intensity, API diversity, and cookie activity for Tracker Radar ML, and parsing failures, structural inconsistencies, active content, and object density for PDFMal2022.
+
+
+\subsection{Model Selection and Training}
+
+Four supervised classification algorithms were evaluated for
+each domain: Logistic Regression, Random Forest, Histogram
+Gradient Boosting, and K-Nearest Neighbors (KNN). These models
+were selected to compare an interpretable linear baseline
+with ensemble methods capable of capturing nonlinear
+relationships and a distance-based classifier.
+
+Hyperparameter tuning was performed using five-fold
+stratified cross-validation on the training set, optimizing
+average precision (PR-AUC). Decision thresholds and final
+model selection were determined on the validation set using
+domain-specific error costs. In web tracker detection, false
+positives were assigned five times the cost of false negatives
+to prioritize avoiding legitimate website blocking.
+Conversely, in PDF malware detection, false negatives were
+considered ten times more costly to prioritize identifying
+malicious documents.
+
+All experiments were tracked using MLflow to support
+comparison and reproducibility.
+
+
+\subsection{Evaluation and Interpretability}
+
+Table~\ref{tab:model_comparison} compares the four candidate
+models. Histogram Gradient Boosting achieved the lowest
+validation cost in both domains and was therefore selected for
+final evaluation. For Tracker Radar ML, Random Forest was a close
+second (196.0 vs.\ 194.4 per 1,000 samples), whereas KNN and
+Logistic Regression produced more false positives. For PDFMal2022,
+all models reached a PR-AUC of at least 0.99, so the ranking was
+determined mainly by missed malicious files and false alarms.
+Table~\ref{tab:model_results} summarizes the selected model's
+performance on the independent test sets.
+
+\begin{table}[htbp]
+\centering
+\caption{Model comparison across both domains.}
+\label{tab:model_comparison}
+\small
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{lcccccc}
+\toprule
+ & \multicolumn{3}{c}{\textbf{Tracker Radar ML}} &
+   \multicolumn{3}{c}{\textbf{PDFMal2022}} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+\textbf{Model} & \textbf{Val.\ cost} & \textbf{PR-AUC} & \textbf{FPR} &
+                 \textbf{Val.\ cost} & \textbf{PR-AUC} & \textbf{FNR} \\
+\midrule
+HGB (selected)      & \textbf{194.4} & 0.941 & 3.5\% & \textbf{11.2} & 0.9998 & 0.1\% \\
+Random Forest       & 196.0 & 0.938 & 4.2\% & 17.8 & 0.999 & 0.4\% \\
+KNN                 & 235.8 & 0.896 & 5.0\% & 36.2 & 0.995 & 0.6\% \\
+Logistic Regression & 287.9 & 0.883 & 5.4\% & 61.1 & 0.990 & 0.7\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Test-set performance of the selected models.}
+\label{tab:model_results}
+\small
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{lcc}
+\toprule
+\textbf{Metric} &
+\textbf{Tracker Radar ML} &
+\textbf{PDFMal2022} \\
+\midrule
+Selected model & HGB & HGB \\
+Decision threshold & 0.86 & 0.04 \\
+Precision & 0.936 & 0.981 \\
+Recall & 0.795 & 0.999 \\
+F1-score & 0.860 & 0.990 \\
+PR-AUC & 0.941 & 0.9998 \\
+False Positive Rate & 3.54\% & 2.37\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+For Tracker Radar ML, the selected threshold of 0.86
+achieved 93.6\% precision and 79.5\% recall, limiting false
+positives at the expense of missing some tracking domains.
+In contrast, the PDF classifier used a threshold of 0.04,
+achieving 99.9\% recall with a 2.4\% false-positive rate.
+These different operating points reflect the consequences
+assigned to classification errors in each domain, as
+illustrated by the confusion matrices in
+Figure~\ref{fig:confusion_matrices}.
+
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.85\linewidth]{figures/confusion_matrices.png}
+    \caption{Confusion matrices of the Histogram Gradient Boosting models on the test sets.}
+    \label{fig:confusion_matrices}
+\end{figure}
+
+\Needspace{7\baselineskip}Classification errors were examined using confusion matrices, while model interpretability was assessed through permutation importance and SHAP \cite{lundberg2017shap}. As shown in Figure~\ref{fig:shap}, tracker predictions are driven
+mainly by \texttt{has\_privacy\_policy}, API diversity and subdomain
+count, with high API diversity pushing domains towards the tracking
+class. For PDFs, small metadata size, the engineered
+\texttt{active\_content} feature, and the presence of JavaScript and
+\texttt{OpenAction} objects push documents towards the malicious class.
+An additional ablation experiment in Tracker Radar ML revealed that ownership-related
+metadata contributed substantially to predictive performance,
+raising concerns about label bias and generalization to
+previously unseen domains. Similarly, the near-perfect PDF
+classification results should be interpreted cautiously,
+given the characteristics and potential biases of the dataset.
+\begin{figure}[htbp]
+    \centering
+    \begin{minipage}{0.49\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]
+        {figures/domain1_tracker_radar_shap.png}
+    \end{minipage}
+    \hfill
+    \begin{minipage}{0.49\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]
+        {figures/domain2_pdf_malware_shap.png}
+    \end{minipage}
+    \caption{SHAP summaries for both domains.}
+    \label{fig:shap}
+\end{figure}
+
+\Needspace{7\baselineskip}
+\subsection{Reproducibility}
+
+All stochastic steps use a fixed random seed (42), set once in the
+central YAML configuration: the train/validation/test split, the
+cross-validation folds, and every model. Each MLflow run stores the
+seed, the error costs, the dataset sizes, and a SHA-256 fingerprint of
+the exact training data; the exported model files carry their own
+SHA-256 hash, which is verified before a model is loaded.
+Dependencies are declared with bounded version ranges in
+\texttt{requirements.txt}, and the continuous-integration pipeline
+installs them from scratch on every change
+(Table~\ref{tab:versions}).
+
+\begin{table}[htbp]
+\centering
+\caption{Main library versions used for the reported results.}
+\label{tab:versions}
+\small
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{ll}
+\toprule
+\textbf{Library} & \textbf{Version} \\
+\midrule
+Python & 3.14 \\
+pandas / NumPy / SciPy & 2.3.3 / 2.5.5 / 1.18.1 \\
+scikit-learn & 1.10.0 \\
+MLflow / skops & 3.18.1 / 0.16.0 \\
+SHAP & 0.54.1 \\
+Matplotlib / seaborn & 3.11.2 / 0.13.2 \\
+stix2 / Streamlit & 3.0.2 / 1.68.0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ==================================================
+\section{Intelligence Production and Dissemination}
+% ==================================================
+
+\subsection{Actionable Intelligence Products}
+
+Model predictions were transformed into domain-specific
+intelligence products tailored to their intended consumers.
+
+For web tracker detection, the pipeline generates domain
+blocklists compatible with uBlock Origin and hosts-based
+filtering, together with STIX 2.1 indicators and a summary
+report for privacy officers. The selected decision threshold
+prioritizes limiting false positives to avoid disrupting
+legitimate websites.
+
+For malicious PDF detection, the pipeline produces structured
+JSON alerts containing the file hash, model score, severity,
+confidence level, the three main contributing features
+identified through SHAP, and recommended response actions.
+Alerts also include rule-based MITRE ATT\&CK mappings
+\cite{mitre_attack} derived from document characteristics
+and can be exported as STIX 2.1 objects \cite{stix21}.
+These mappings indicate possible attack techniques rather
+than confirmed malicious behavior, which would require
+further investigation.
+
+Figure~\ref{fig:pdf_attack_mapping} illustrates the
+frequency of MITRE ATT\&CK technique mappings assigned
+to the generated PDF malware alerts.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.75\textwidth]
+    {figures/pdf_attack_mapping.png}
+    \caption{Rule-based MITRE ATT\&CK mappings in PDF malware alerts.}
+    \label{fig:pdf_attack_mapping}
+\end{figure}
+
+
+\subsection{Dissemination and Feedback}
+
+Intelligence products are disseminated through domain-specific
+channels. Tracker blocklists can be imported into browser
+extensions or DNS filtering systems, while PDF alerts are
+presented through a Streamlit SOC dashboard, where analysts
+can review detections and record their verdicts. STIX bundles
+enable standardized exchange with threat intelligence
+platforms; integration with production SIEM and TAXII systems
+remains a potential deployment extension.
+
+The feedback mechanism records analyst decisions, updates
+allowlists, and proposes cost-based threshold adjustments.
+It also monitors distribution changes using the Population
+Stability Index (PSI) and identifies potential retraining
+needs. Since no live operational data was available, the
+feedback cycle was demonstrated using simulated analyst
+reviews derived from the labeled test sets. Threshold
+adjustments are proposed for human approval rather than
+applied automatically. The SOC dashboard and its analyst feedback
+functionality are illustrated in
+Figure~\ref{fig:soc_dashboard}.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[
+    width=0.85\linewidth,
+    trim=0cm 0cm 1cm 1.5cm,
+    clip]{figures/whitedashboard.png}
+    \caption{SOC dashboard showing PDF malware alerts and analyst feedback.}
+    \label{fig:soc_dashboard}
+\end{figure}
+
+% ==================================================
+\section{Engineering, Testing and Deployment}
+% ==================================================
+
+\subsection{Continuous Integration and Model Quality Gate}
+
+The repository is protected by a GitHub Actions workflow that runs on
+every push and pull request. It checks code style (ruff), executes an
+automated test suite on two Python versions (3.10 and 3.12), validates
+the notebooks, and builds and smoke-tests the prediction container.
+The 20 automated tests cover the shared data-processing module,
+data-quality checks on both datasets (schema, binary target, class
+balance, missing values), the MLflow-registered model (it must return
+probabilities and carry its selected threshold), the intelligence
+products, and the prediction API.
+
+A dedicated \emph{model gate} retrains both domains with the fixed
+seed (about one minute) and compares the result with the committed
+champion model. The change is rejected if the test PR-AUC drops by
+more than 0.02, the recall by more than 0.05, or the expected cost per
+1,000 decisions increases by more than 10\%. This turns the
+cost-based evaluation of Section~\ref{sec:data_preparation} into an automatic regression test,
+so a code or configuration change cannot silently degrade either
+domain.
+
+\subsection{Monitoring}
+
+A scheduled workflow runs daily and after every model change. It
+re-evaluates the champion model, computes the Population Stability
+Index for every feature, and checks the number of analyst labels
+against the retraining trigger of Section~5. The results are published
+as a status page (champion metrics, regression check, and most
+drifted features), and an issue is opened automatically when a
+feature exceeds PSI~$>0.25$ or enough new labels have accumulated.
+Since no production traffic was available, drift is currently measured
+against the held-out test split; with real data, the same job accepts
+a file of fresh samples. Retraining remains a manual, human-approved
+step.
+
+\subsection{Deployment Prototype}
+
+The selected models are exposed through a FastAPI service packaged in
+a Docker container. The endpoints \texttt{/predict/tracker} and
+\texttt{/predict/pdf} accept feature values and return the model
+score, the decision, and a severity band. The cost-based threshold
+chosen in Section~4 is applied on the server, so clients cannot use a
+different operating point; missing features are imputed by the
+training pipeline, and unknown features are rejected. At start-up the
+service verifies the SHA-256 hash of each model file before loading
+it, because deserializing a model file can execute code. The image is
+built and tested in continuous integration on every change.
+
+This is a deployable prototype, not a production service. It was run
+locally rather than hosted, it receives pre-extracted features instead
+of raw URLs or PDF files, and it has no authentication or persistent
+storage for analyst feedback. These steps correspond to the future
+work described in Section~\ref{sec:conclusions}.
+
+% ==================================================
+\section{Cross-Domain Comparison and Discussion}
+% ==================================================
+
+\subsection{Reusability and Domain-Specific Adaptations}
+
+The cross-domain evaluation confirmed that data processing, model training, evaluation, and feedback were reusable across both domains, whereas feature engineering, classification costs, and intelligence products required domain-specific adaptations.
+
+The datasets presented substantially different challenges.
+Tracker Radar ML exhibited high sparsity (95.2\% zero-valued
+cells), extensive duplication, and potentially ambiguous
+labels, whereas PDFMal2022 contained fewer features,
+lower sparsity (47.1\%), and structural inconsistencies
+requiring specialized processing.
+
+Both selected models outperformed simple rule-based baselines.
+For Tracker Radar ML, PR-AUC increased from 0.500 to 0.941,
+while the false-positive rate decreased from 33.0\% to 3.5\%.
+For PDFMal2022, PR-AUC increased from 0.804 to approximately
+1.000, with recall reaching 99.9\%. Despite using the same
+model family, the different decision thresholds (0.86 and
+0.04) demonstrate how operational error costs influence
+detection strategies.
+
+\subsection{Limitations and Real-World Applicability}
+
+Real-world deployment introduces additional constraints. Single-sample inference required approximately 4.6 ms for Tracker Radar ML and 7.4 ms for PDFMal2022 in local tests, excluding feature extraction. Precomputed blocklists would therefore be preferable for browser-level enforcement, while PDF classification could support attachment triage after feature extraction.
+
+Both domains are vulnerable to concept drift and adversarial evasion. Trackers may change domains or conceal their activity, while malicious PDFs may manipulate structural features to evade detection. Continuous monitoring and retraining could mitigate these risks, although their effectiveness requires validation with real operational data. Privacy considerations also favor local feature extraction and sharing indicators rather than raw browsing information or confidential documents.
+
+The evaluation is limited by dataset representativeness, potentially biased labels, uncalibrated model scores, and the absence of real-world analyst feedback. In particular, the near-perfect PDF results require validation on independent, recently collected samples before deployment.
+
+
+% ==================================================
+\section{Conclusions and Future Work}\label{sec:conclusions} 
+% ==================================================
+
+This project demonstrates the feasibility of a reusable end-to-end Cyber Intelligence pipeline across two distinct cybersecurity domains. Shared processing, modeling, evaluation, and feedback components were successfully adapted through domain-specific features, decision thresholds, and intelligence products. Both selected models outperformed rule-based baselines, highlighting the importance of combining predictive performance with operational error costs.
+
+Future work should prioritize extracting features directly from URLs and PDF files, validating models on independent and recent datasets, and improving probability calibration and adversarial robustness. Production deployment would also require authentication, persistent analyst feedback, and integration with browser filtering tools, SIEM platforms, and STIX/TAXII systems. Finally, extending the pipeline to a third cybersecurity domain would further assess its generalizability.
+
+
+% ==================================================
+% References
+% ==================================================
+\clearpage
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}
+
